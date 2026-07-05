@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj": {}
+    "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj": {
+    "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
+        "projectUniqueName": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
         "projectName": "TelcellTickets.Api",
-        "projectPath": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
+        "projectPath": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
         "packagesPath": "C:\\Users\\Yakudza\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\obj\\",
+        "outputPath": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Yakudza\\AppData\\Roaming\\NuGet\\NuGet.Config"

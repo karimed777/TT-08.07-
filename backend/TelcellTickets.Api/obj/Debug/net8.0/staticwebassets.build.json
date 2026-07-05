@@ -1,6 +1,6 @@
 {
   "Version": 1,
-  "Hash": "cDpefKOUPG/AaotHQDP98rmaGd4clS2iYy4743yQVCs=",
+  "Hash": "B4Ct+62bs7OCHJvVi1Lh6Tp3SBr4wMbVhJEdzPpHnFo=",
   "Source": "TelcellTickets.Api",
   "BasePath": "_content/TelcellTickets.Api",
   "Mode": "Default",
@@ -10,17 +10,17 @@
     {
       "Name": "TelcellTickets.Api\\wwwroot",
       "Source": "TelcellTickets.Api",
-      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "Pattern": "**"
     }
   ],
   "Assets": [
     {
-      "Identity": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\api.js",
+      "Identity": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\api.js",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/api.js",
       "AssetKind": "All",
@@ -36,10 +36,10 @@
       "OriginalItemSpec": "wwwroot\\admin\\api.js"
     },
     {
-      "Identity": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\app.js",
+      "Identity": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\app.js",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/app.js",
       "AssetKind": "All",
@@ -55,10 +55,10 @@
       "OriginalItemSpec": "wwwroot\\admin\\app.js"
     },
     {
-      "Identity": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\editor.js",
+      "Identity": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\editor.js",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/editor.js",
       "AssetKind": "All",
@@ -74,10 +74,10 @@
       "OriginalItemSpec": "wwwroot\\admin\\editor.js"
     },
     {
-      "Identity": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\index.html",
+      "Identity": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\index.html",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/index.html",
       "AssetKind": "All",
@@ -93,10 +93,10 @@
       "OriginalItemSpec": "wwwroot\\admin\\index.html"
     },
     {
-      "Identity": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\styles.css",
+      "Identity": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\styles.css",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/styles.css",
       "AssetKind": "All",

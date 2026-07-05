@@ -1,23 +1,23 @@
 {
   "Files": [
     {
-      "Id": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\api.js",
+      "Id": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\api.js",
       "PackagePath": "staticwebassets\\admin\\api.js"
     },
     {
-      "Id": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\app.js",
+      "Id": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\app.js",
       "PackagePath": "staticwebassets\\admin\\app.js"
     },
     {
-      "Id": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\editor.js",
+      "Id": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\editor.js",
       "PackagePath": "staticwebassets\\admin\\editor.js"
     },
     {
-      "Id": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\index.html",
+      "Id": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\index.html",
       "PackagePath": "staticwebassets\\admin\\index.html"
     },
     {
-      "Id": "C:\\Users\\Yakudza\\Desktop\\telcell_tickets\\backend\\TelcellTickets.Api\\wwwroot\\admin\\styles.css",
+      "Id": "C:\\Users\\Yakudza\\Desktop\\Telcell_Tickets-04.07-\\backend\\TelcellTickets.Api\\wwwroot\\admin\\styles.css",
       "PackagePath": "staticwebassets\\admin\\styles.css"
     },
     {
