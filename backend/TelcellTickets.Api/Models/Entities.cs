@@ -32,10 +32,14 @@ public class Venue
     public ICollection<Event> Events { get; set; } = new List<Event>();
 }
 
+/// <summary>Статус события: черновик/опубликовано/архив (кабинет организатора)
+/// + отменено/перенесено (жизненный цикл, Задача 4). Объединение двух веток.</summary>
 public enum EventStatus
 {
     Draft,
     Published,
+    Cancelled,
+    Rescheduled,
     Archived
 }
 
@@ -48,6 +52,14 @@ public class Event
     public AppUser? Organizer { get; set; }
 
     public EventStatus Status { get; set; } = EventStatus.Published;
+
+    // ── Отмена / перенос события (Задача 4) ─────────────────────────────
+    /// <summary>Новая дата при переносе (Status == Rescheduled).</summary>
+    public DateTimeOffset? NewStartsAt { get; set; }
+
+    /// <summary>Дедлайн решения покупателя при переносе (обычно +72 часа).</summary>
+    public DateTimeOffset? DecisionDeadline { get; set; }
+
     public string Title { get; set; } = "";
     public string TitleAm { get; set; } = "";  // Армянское название
     public string Description { get; set; } = "";
@@ -124,7 +136,10 @@ public enum TicketStatus
     CheckedIn,   // прошёл вход (скан QR)
     Transferred, // передан другому пользователю — QR оригинала аннулирован
     Refunded,
-    Cancelled
+    Cancelled,
+    EventCancelled,       // событие отменено организатором — авто-возврат
+    RescheduledPending,   // событие перенесено — покупатель ещё не решил
+    RescheduledConfirmed  // покупатель подтвердил участие на новую дату
 }
 
 /// <summary>Купленный билет с QR-токеном.</summary>

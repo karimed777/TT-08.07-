@@ -103,6 +103,12 @@ namespace TelcellTickets.Api.Migrations
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTimeOffset?>("DecisionDeadline")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("NewStartsAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("OrganizerId")
                         .HasColumnType("uuid");
 

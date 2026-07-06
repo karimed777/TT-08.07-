@@ -15,12 +15,12 @@ namespace TelcellTickets.Api.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "Status",
-                table: "Events",
-                type: "text",
-                nullable: false,
-                defaultValue: "Active");
+            // Status добавляют ДВЕ миграции из разных веток (эта и
+            // AddOrganizersAndEventStatus) — поэтому IF NOT EXISTS, чтобы
+            // цепочка применялась в любом порядке и на любой базе.
+            // Дефолт 'Published' — соответствует EventStatus.Published в модели.
+            migrationBuilder.Sql(
+                "ALTER TABLE \"Events\" ADD COLUMN IF NOT EXISTS \"Status\" text NOT NULL DEFAULT 'Published';");
 
             migrationBuilder.AddColumn<DateTimeOffset>(
                 name: "NewStartsAt",
@@ -38,9 +38,8 @@ namespace TelcellTickets.Api.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropColumn(
-                name: "Status",
-                table: "Events");
+            migrationBuilder.Sql(
+                "ALTER TABLE \"Events\" DROP COLUMN IF EXISTS \"Status\";");
 
             migrationBuilder.DropColumn(
                 name: "NewStartsAt",

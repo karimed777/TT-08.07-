@@ -192,7 +192,8 @@ public static class OrganizerEndpoints
                 Description = (dto.Description ?? "").Trim(),
                 DescriptionAm = (dto.Description ?? "").Trim(),
                 Category = cat,
-                StartsAt = dto.StartsAt,
+                // Npgsql пишет timestamptz только в UTC — нормализуем пояс клиента.
+                StartsAt = dto.StartsAt.ToUniversalTime(),
                 VenueId = dto.VenueId,
                 CoverImageUrl = string.IsNullOrWhiteSpace(dto.CoverImageUrl) ? null : dto.CoverImageUrl.Trim(),
                 CoverColorHex = string.IsNullOrWhiteSpace(dto.CoverColorHex) ? "#361268" : dto.CoverColorHex.Trim(),
@@ -229,7 +230,7 @@ public static class OrganizerEndpoints
             ev.Description = (dto.Description ?? "").Trim();
             ev.DescriptionAm = (dto.Description ?? "").Trim();
             ev.Category = cat;
-            ev.StartsAt = dto.StartsAt;
+            ev.StartsAt = dto.StartsAt.ToUniversalTime();
             ev.VenueId = dto.VenueId;
             ev.CoverImageUrl = string.IsNullOrWhiteSpace(dto.CoverImageUrl) ? null : dto.CoverImageUrl.Trim();
             if (!string.IsNullOrWhiteSpace(dto.CoverColorHex)) ev.CoverColorHex = dto.CoverColorHex.Trim();
@@ -278,15 +279,24 @@ public static class OrganizerEndpoints
             page = Math.Max(1, page);
             pageSize = Math.Clamp(pageSize, 1, 100);
 
+            // Анонимная проекция: EF не транслирует в SQL группировку с
+            // конструктором DTO (записи собираем уже после материализации).
             var grouped = db.Tickets
                 .Where(t => t.EventId == id &&
                             (t.Status == TicketStatus.Issued || t.Status == TicketStatus.CheckedIn || t.Status == TicketStatus.Transferred))
                 .Join(db.Orders, t => t.OrderId, o => o.Id, (t, o) => new { t, o })
                 .Join(db.Users, x => x.o.UserId, u => u.Id, (x, u) => new { x.t, u })
                 .GroupBy(x => new { x.u.Id, x.u.DisplayName, x.u.Phone, x.u.Email })
-                .Select(g => new EventBuyerDto(
-                    g.Key.Id, g.Key.DisplayName, g.Key.Phone, g.Key.Email,
-                    g.Count(), g.Sum(x => x.t.Price), g.Max(x => x.t.IssuedAt)));
+                .Select(g => new
+                {
+                    UserId = g.Key.Id,
+                    g.Key.DisplayName,
+                    g.Key.Phone,
+                    g.Key.Email,
+                    Tickets = g.Count(),
+                    Total = g.Sum(x => x.t.Price),
+                    LastPurchaseAt = g.Max(x => x.t.IssuedAt),
+                });
 
             if (!string.IsNullOrWhiteSpace(q))
             {
@@ -298,11 +308,14 @@ public static class OrganizerEndpoints
             }
 
             var total = await grouped.CountAsync();
-            var items = await grouped
+            var rows = await grouped
                 .OrderByDescending(b => b.LastPurchaseAt)
                 .Skip((page - 1) * pageSize)
                 .Take(pageSize)
                 .ToListAsync();
+            var items = rows.Select(b => new EventBuyerDto(
+                b.UserId, b.DisplayName, b.Phone, b.Email,
+                b.Tickets, b.Total, b.LastPurchaseAt)).ToList();
 
             return Results.Ok(new EventBuyersPageDto(total, page, pageSize, items));
         });

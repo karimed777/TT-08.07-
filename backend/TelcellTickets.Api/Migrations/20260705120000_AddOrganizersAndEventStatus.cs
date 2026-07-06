@@ -37,12 +37,10 @@ namespace TelcellTickets.Api.Migrations
                 type: "uuid",
                 nullable: true);
 
-            migrationBuilder.AddColumn<string>(
-                name: "Status",
-                table: "Events",
-                type: "text",
-                nullable: false,
-                defaultValue: "Published");
+            // Status также добавляет AddEventLifecycle (параллельная ветка) —
+            // IF NOT EXISTS делает порядок применения безопасным.
+            migrationBuilder.Sql(
+                "ALTER TABLE \"Events\" ADD COLUMN IF NOT EXISTS \"Status\" text NOT NULL DEFAULT 'Published';");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Events_OrganizerId",
@@ -72,9 +70,8 @@ namespace TelcellTickets.Api.Migrations
                 name: "OrganizerId",
                 table: "Events");
 
-            migrationBuilder.DropColumn(
-                name: "Status",
-                table: "Events");
+            migrationBuilder.Sql(
+                "ALTER TABLE \"Events\" DROP COLUMN IF EXISTS \"Status\";");
 
             migrationBuilder.DropColumn(
                 name: "IsOrganizer",

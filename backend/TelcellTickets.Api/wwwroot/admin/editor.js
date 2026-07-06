@@ -293,22 +293,49 @@ const Editor = (() => {
     return { minX: minX - SEAT / 2, minY: minY - SEAT / 2, maxX: maxX + SEAT / 2, maxY: maxY + SEAT / 2 };
   }
 
+  // Границы блока в ЛОКАЛЬНЫХ координатах (до поворота) — чтобы рамка
+  // выделения поворачивалась вместе с креслами, а не оставалась осевым квадратом.
+  function blockLocalBounds(b) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const s of b.seats) {
+      if (!s.isActive) continue;
+      minX = Math.min(minX, s.lx); maxX = Math.max(maxX, s.lx);
+      minY = Math.min(minY, s.ly); maxY = Math.max(maxY, s.ly);
+    }
+    if (minX === Infinity) { minX = minY = -SEAT; maxX = maxY = SEAT; }
+    return {
+      minX: minX - SEAT / 2, minY: minY - SEAT / 2,
+      maxX: maxX + SEAT / 2, maxY: maxY + SEAT / 2,
+    };
+  }
+
   function drawBlockSelection(b) {
     const { ctx } = S;
-    const bb = blockBBox(b);
-    const p1 = worldToScreen(bb.minX, bb.minY), p2 = worldToScreen(bb.maxX, bb.maxY);
+    const z = cam().zoom;
+    const a = rad(b.rotationDeg || 0);
+    const c = worldToScreen(b.x, b.y);
+    const lb = blockLocalBounds(b);
+    const x = lb.minX * z - 6, y = lb.minY * z - 6;
+    const w = (lb.maxX - lb.minX) * z + 12, h = (lb.maxY - lb.minY) * z + 12;
+    const hx = ((lb.minX + lb.maxX) / 2) * z; // середина верхней грани
+    const hy = y - 28;                        // ручка над рамкой
+
     ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.rotate(a); // рамка и ручка вращаются вместе с блоком
     ctx.strokeStyle = '#00A3FF'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
-    ctx.strokeRect(p1.x - 6, p1.y - 6, (p2.x - p1.x) + 12, (p2.y - p1.y) + 12);
+    ctx.strokeRect(x, y, w, h);
     ctx.setLineDash([]);
-    // ручка поворота
-    const handle = worldToScreen((bb.minX + bb.maxX) / 2, bb.minY);
-    const hy = handle.y - 28;
-    ctx.strokeStyle = '#00A3FF'; ctx.beginPath();
-    ctx.moveTo(handle.x, handle.y - 6); ctx.lineTo(handle.x, hy); ctx.stroke();
-    ctx.fillStyle = '#00A3FF'; ctx.beginPath(); ctx.arc(handle.x, hy, 6, 0, Math.PI * 2); ctx.fill();
-    S._rotHandle = { x: handle.x, y: hy };
+    ctx.beginPath(); ctx.moveTo(hx, y); ctx.lineTo(hx, hy); ctx.stroke();
+    ctx.fillStyle = '#00A3FF'; ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
+
+    // Экранные координаты ручки для хит-теста — с учётом поворота.
+    const cos = Math.cos(a), sin = Math.sin(a);
+    S._rotHandle = {
+      x: c.x + hx * cos - hy * sin,
+      y: c.y + hx * sin + hy * cos,
+    };
   }
 
   function drawLasso(d) {
@@ -418,11 +445,10 @@ const Editor = (() => {
     // Ручка поворота выбранного блока
     if (S.sel.type === 'block' && S._rotHandle) {
       const dh = Math.hypot(sx - S._rotHandle.x, sy - S._rotHandle.y);
-      if (dh <= 10) {
+      if (dh <= 14) {
         const b = floor().blocks.find(x => x.id === S.sel.blockId);
-        const bb = blockBBox(b);
-        const center = { x: (bb.minX + bb.maxX) / 2, y: (bb.minY + bb.maxY) / 2 };
-        S.drag = { kind: 'rotate', block: b, center };
+        // Вращаем вокруг центра блока (кресла пересчитываются от него же).
+        S.drag = { kind: 'rotate', block: b, center: { x: b.x, y: b.y } };
         return;
       }
     }

@@ -403,8 +403,9 @@ app.MapPost("/api/admin/events/{id:guid}/reschedule", async (AppDbContext db, Gu
         return Results.BadRequest(new { error = "Новая дата должна быть в будущем." });
 
     e.Status = EventStatus.Rescheduled;
-    e.NewStartsAt = req.NewStartsAt;
-    e.DecisionDeadline = req.DecisionDeadline ?? DateTimeOffset.UtcNow.AddHours(72);
+    // Npgsql пишет timestamptz только в UTC — нормализуем пояс клиента.
+    e.NewStartsAt = req.NewStartsAt.ToUniversalTime();
+    e.DecisionDeadline = (req.DecisionDeadline ?? DateTimeOffset.UtcNow.AddHours(72)).ToUniversalTime();
 
     var tickets = await db.Tickets
         .Where(t => t.EventId == id && t.Status == TicketStatus.Issued)

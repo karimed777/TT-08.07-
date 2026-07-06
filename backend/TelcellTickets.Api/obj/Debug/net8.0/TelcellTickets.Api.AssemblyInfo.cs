@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TelcellTickets.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+7d2e228bfd4d6c1f4da56d592f6654b3cf869562")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+e3ce871369c7de6d5063f5d3e8adfdeae3f5442f")]
 [assembly: System.Reflection.AssemblyProductAttribute("TelcellTickets.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TelcellTickets.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

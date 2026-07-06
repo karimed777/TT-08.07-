@@ -96,13 +96,13 @@ class MockAuthApi implements AuthApi {
   Future<String?> requestLoginCode({required String contact}) async {
     await Future<void>.delayed(_delay);
     final c = contact.trim();
-    final user = _users.values.firstWhere(
-      (u) =>
-          u.phone == _norm(c) ||
-          (c.contains('@') && u.email == c.toLowerCase()),
-      orElse: () => throw StateError(
-          '{"error":"Пользователь с таким email или телефоном не найден."}'),
-    );
+    final exists = _users.values.any((u) =>
+        u.phone == _norm(c) ||
+        (c.contains('@') && u.email == c.toLowerCase()));
+    if (!exists) {
+      throw StateError(
+          '{"error":"Пользователь с таким email или телефоном не найден."}');
+    }
     // Ключ — нормализованный контакт (телефон без пробелов / email в нижнем
     // регистре), чтобы проверка кода не зависела от форматирования ввода.
     _pending[c.contains('@') ? c.toLowerCase() : _norm(c)] = devCode;
