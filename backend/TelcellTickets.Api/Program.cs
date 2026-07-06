@@ -556,8 +556,17 @@ app.MapPut("/api/venue-layouts/{id:guid}", async (AppDbContext db, Guid id, Save
     layout.Name = dto.Name.Trim();
     if (dto.VenueId != Guid.Empty) layout.VenueId = dto.VenueId;
 
-    db.VenueFloors.RemoveRange(layout.Floors); // каскад снесёт блоки/места/сцены
-    layout.Floors = SeatingMapper.BuildFloors(dto.Floors ?? new());
+    // Старые этажи удаляем отдельным SaveChanges, новые вставляем через Add():
+    // присваивание навигации на отслеживаемом родителе заставляет EF считать
+    // новый граф существующим (UPDATE вместо INSERT → concurrency 500).
+    db.VenueFloors.RemoveRange(layout.Floors);
+    await db.SaveChangesAsync();
+
+    foreach (var f in SeatingMapper.BuildFloors(dto.Floors ?? new()))
+    {
+        f.VenueLayoutId = id;
+        db.VenueFloors.Add(f);
+    }
     await db.SaveChangesAsync();
 
     var saved = await LayoutQuery(db).FirstAsync(x => x.Id == id);
@@ -637,10 +646,18 @@ app.MapPut("/api/events/{eventId:guid}/layout", async (AppDbContext db, HttpRequ
     if (layout is null) return Results.NotFound();
 
     layout.HasSeatingPlan = dto.HasSeatingPlan;
+
+    // Как и в PUT шаблона: удалить старые этажи отдельно, новые — через Add(),
+    // иначе EF шлёт UPDATE для несуществующих строк (concurrency 500).
     db.EventFloors.RemoveRange(layout.Floors);
+    await db.SaveChangesAsync();
 
     var rebuilt = SeatingMapper.BuildEventLayout(eventId, dto.HasSeatingPlan, dto.Floors);
-    layout.Floors = rebuilt.Floors;
+    foreach (var f in rebuilt.Floors)
+    {
+        f.EventLayoutId = layout.Id;
+        db.EventFloors.Add(f);
+    }
     await db.SaveChangesAsync();
 
     var saved = await EventLayoutQuery(db).FirstAsync(x => x.Id == layout.Id);
