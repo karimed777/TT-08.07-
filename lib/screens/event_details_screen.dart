@@ -300,13 +300,16 @@ class _MetaChip extends StatelessWidget {
         children: [
           Icon(icon, size: 13, color: AppColors.inkSecondary),
           const SizedBox(width: 6),
-          Text(label,
-              style: const TextStyle(
-                fontFamily: AppTheme.fontFamily,
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: AppColors.inkPrimary,
-              )),
+          Flexible(
+            child: Text(label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontFamily: AppTheme.fontFamily,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.inkPrimary,
+                )),
+          ),
         ],
       ),
     );

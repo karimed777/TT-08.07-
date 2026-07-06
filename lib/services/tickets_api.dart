@@ -359,11 +359,16 @@ class MockTicketsApi implements TicketsApi {
   /// События, у которых включена схема зала (у остальных — плюсики).
   static const _seatingEvents = {'e1', 'e5'};
 
+  /// Схема генерируется один раз на событие и кешируется на время сессии
+  /// приложения — иначе повторное открытие экрана каждый раз строило бы
+  /// новую случайную схему, и купленные места «оживали» бы снова.
+  final Map<String, SeatingLayout> _layoutCache = {};
+
   @override
   Future<SeatingLayout?> getEventLayout(String eventId) async {
     await Future<void>.delayed(_delay);
     if (!_seatingEvents.contains(eventId)) return null;
-    return MockSeating.build(eventId);
+    return _layoutCache.putIfAbsent(eventId, () => MockSeating.build(eventId));
   }
 
   @override

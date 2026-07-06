@@ -313,6 +313,16 @@ class _FloorViewState extends State<_FloorView> {
   static const double _pad = 60;
   late final Rect _bounds = _computeBounds();
 
+  // Инициализация зума (autofit) выполняется один раз. Используем отдельный
+  // флаг вместо сравнения _controller.value с Matrix4.identity(): во время
+  // Navigator-перехода (push-анимация) первый(-ые) кадры LayoutBuilder могут
+  // прийти с неустоявшимися constraints (в вебе иногда maxWidth/maxHeight
+  // ещё не финализированы), из-за чего fit/tx/ty становятся NaN/Infinity —
+  // тогда матрица трансформации ломается навсегда, а проверка на identity
+  // больше никогда не сработает, чтобы её исправить. Ждём первый кадр с
+  // валидными конечными constraints.
+  bool _fitted = false;
+
   Rect _computeBounds() {
     double minX = double.infinity, minY = double.infinity, maxX = -double.infinity, maxY = -double.infinity;
     void ext(double x, double y, double w, double h) {
@@ -358,17 +368,22 @@ class _FloorViewState extends State<_FloorView> {
   Widget build(BuildContext context) {
     final canvasSize = _bounds.size;
     return LayoutBuilder(builder: (context, box) {
-      final fit = math.min(box.maxWidth / canvasSize.width, box.maxHeight / canvasSize.height);
-      // Центрируем и вписываем при первом кадре.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_controller.value == Matrix4.identity()) {
+      final hasBoundedBox = box.maxWidth.isFinite && box.maxHeight.isFinite;
+      final fit = hasBoundedBox
+          ? math.min(box.maxWidth / canvasSize.width, box.maxHeight / canvasSize.height)
+          : 0.0;
+      // Центрируем и вписываем при первом кадре с валидными constraints.
+      if (!_fitted && hasBoundedBox && fit.isFinite && fit > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
           final tx = (box.maxWidth - canvasSize.width * fit) / 2;
           final ty = (box.maxHeight - canvasSize.height * fit) / 2;
           _controller.value = Matrix4.identity()
             ..translate(tx, ty)
             ..scale(fit);
-        }
-      });
+        });
+        _fitted = true;
+      }
 
       return Stack(
         children: [
@@ -631,6 +646,12 @@ class _SeatingBottomBar extends StatelessWidget {
             ),
             ElevatedButton(
               onPressed: onPay,
+              // Тема задаёт minimumSize: Size.fromHeight(54) (ширина = infinity)
+              // для кнопок на всю ширину контейнера. Эта кнопка стоит рядом с
+              // другим виджетом внутри Row без Expanded, поэтому переопределяем
+              // ширину на конечную — иначе layout падает с
+              // "BoxConstraints forces an infinite width".
+              style: ElevatedButton.styleFrom(minimumSize: const Size(0, 48)),
               child: const Text('Перейти к оплате'),
             ),
           ],
