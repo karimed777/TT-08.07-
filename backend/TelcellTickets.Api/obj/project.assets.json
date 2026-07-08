@@ -2703,11 +2703,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
+      "projectUniqueName": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
       "projectName": "TelcellTickets.Api",
-      "projectPath": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
+      "projectPath": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
       "packagesPath": "C:\\Users\\David\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\obj\\",
+      "outputPath": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\David\\AppData\\Roaming\\NuGet\\NuGet.Config"

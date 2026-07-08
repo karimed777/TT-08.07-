@@ -392,6 +392,11 @@ class _FloorViewState extends State<_FloorView> {
               transformationController: _controller,
               minScale: 0.3,
               maxScale: 4,
+              // Ребёнок — холст фиксированного размера; без constrained:false
+              // InteractiveViewer прижимает его к вьюпорту и схема «схлопывается»
+              // (пустой экран). С false холст сохраняет свой размер, а вписывание
+              // в экран делает transformationController (см. fit ниже).
+              constrained: false,
               boundaryMargin: const EdgeInsets.all(400),
               child: SizedBox(
                 width: canvasSize.width,

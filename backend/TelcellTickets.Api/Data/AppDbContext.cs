@@ -13,6 +13,7 @@ public class AppDbContext : DbContext
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<Validator> Validators => Set<Validator>();
 
     // ── Схемы залов ───────────────────────────────────────────────────────
     public DbSet<VenueLayout> VenueLayouts => Set<VenueLayout>();
@@ -81,6 +82,21 @@ public class AppDbContext : DbContext
             .HasOne(e => e.Organizer)
             .WithMany()
             .HasForeignKey(e => e.OrganizerId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        b.Entity<Validator>()
+            .HasOne(v => v.Event)
+            .WithMany()
+            .HasForeignKey(v => v.EventId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        b.Entity<Validator>().HasIndex(v => v.Email);
+
+        b.Entity<Ticket>()
+            .HasOne(t => t.ScannedByValidator)
+            .WithMany()
+            .HasForeignKey(t => t.ScannedByValidatorId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.SetNull);
 

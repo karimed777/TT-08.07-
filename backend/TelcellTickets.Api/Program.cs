@@ -27,6 +27,9 @@ builder.Services.AddSingleton<SeatHub>();
 builder.Services.AddScoped<SeatReservationService>();
 builder.Services.AddHostedService<ReservationCleanupService>();
 
+// ─── Валидатор (контролёр на входе): WebSocket-хаб счётчиков ─────────────
+builder.Services.AddSingleton<ValidatorHub>();
+
 var app = builder.Build();
 
 // Применяем миграции + seed при старте
@@ -417,6 +420,173 @@ app.MapPost("/api/admin/events/{id:guid}/reschedule", async (AppDbContext db, Gu
     return Results.Ok(new { status = "Rescheduled", newStartsAt = e.NewStartsAt, decisionDeadline = e.DecisionDeadline, pendingTickets = tickets.Count });
 });
 
+// ══════════════════════════════════════════════════════════════════════════
+//  АДМИНКА: создание и редактирование мероприятий (веб-панель /admin)
+//  Открыты без Bearer-токена — как и остальные /api/admin/* и /api/venue-layouts
+//  выше: панель предназначена для внутреннего использования, отдельного
+//  входа у неё нет (см. историю проекта).
+// ══════════════════════════════════════════════════════════════════════════
+
+static IResult? ValidateAdminEvent(SaveAdminEventDto dto)
+{
+    if (string.IsNullOrWhiteSpace(dto.Title) || dto.Title.Trim().Length < 2)
+        return Results.BadRequest(new { error = "Укажите название мероприятия." });
+    if (!Enum.TryParse<EventCategory>(dto.Category, true, out _))
+        return Results.BadRequest(new { error = "Некорректная категория." });
+    if (!Enum.TryParse<EventStatus>(dto.Status, true, out _))
+        return Results.BadRequest(new { error = "Некорректный статус." });
+    foreach (var t in dto.TicketTypes ?? new())
+    {
+        if (string.IsNullOrWhiteSpace(t.Name))
+            return Results.BadRequest(new { error = "Укажите название типа билета." });
+        if (t.Price < 0)
+            return Results.BadRequest(new { error = "Цена билета не может быть отрицательной." });
+        if (t.Quantity < 0)
+            return Results.BadRequest(new { error = "Количество билетов не может быть отрицательным." });
+    }
+    return null;
+}
+
+static AdminEventDetailDto ToAdminDetailDto(Event e) => new(
+    e.Id, e.Title, e.TitleAm, e.Description, e.DescriptionAm, e.Category.ToString(), e.StartsAt,
+    e.VenueId, e.CoverImageUrl, e.CoverColorHex, e.IsFeatured, e.Status.ToString(),
+    e.TicketTypes.Select(t => new AdminTicketTypeDto(t.Id, t.Name, t.NameAm, t.Price, t.Quantity, t.Sold)));
+
+// GET список всех мероприятий (любой статус — черновики и отменённые тоже,
+// в отличие от публичного /api/events, который отдаёт только Published).
+app.MapGet("/api/admin/events", async (AppDbContext db) =>
+{
+    var list = await db.Events.Include(e => e.Venue).Include(e => e.TicketTypes)
+        .OrderByDescending(e => e.CreatedAt).ToListAsync();
+    return Results.Ok(list.Select(ToDto));
+});
+
+// GET одно мероприятие для формы редактирования (с Quantity/Sold по типам билетов)
+app.MapGet("/api/admin/events/{id:guid}", async (AppDbContext db, Guid id) =>
+{
+    var e = await db.Events.Include(x => x.TicketTypes).FirstOrDefaultAsync(x => x.Id == id);
+    return e is null ? Results.NotFound(new { error = "Мероприятие не найдено." }) : Results.Ok(ToAdminDetailDto(e));
+});
+
+// POST создать мероприятие (название, описание, категория, дата, площадка,
+// обложка/фото, типы билетов — всё одним запросом).
+app.MapPost("/api/admin/events", async (AppDbContext db, SaveAdminEventDto dto) =>
+{
+    var validation = ValidateAdminEvent(dto);
+    if (validation is not null) return validation;
+    if (!await db.Venues.AnyAsync(v => v.Id == dto.VenueId))
+        return Results.BadRequest(new { error = "Площадка не найдена." });
+
+    Enum.TryParse<EventCategory>(dto.Category, true, out var cat);
+    Enum.TryParse<EventStatus>(dto.Status, true, out var st);
+
+    var ev = new Event
+    {
+        Id = Guid.NewGuid(),
+        Title = dto.Title.Trim(),
+        TitleAm = string.IsNullOrWhiteSpace(dto.TitleAm) ? dto.Title.Trim() : dto.TitleAm.Trim(),
+        Description = (dto.Description ?? "").Trim(),
+        DescriptionAm = string.IsNullOrWhiteSpace(dto.DescriptionAm) ? (dto.Description ?? "").Trim() : dto.DescriptionAm.Trim(),
+        Category = cat,
+        // Npgsql пишет timestamptz только в UTC — нормализуем пояс клиента.
+        StartsAt = dto.StartsAt.ToUniversalTime(),
+        VenueId = dto.VenueId,
+        CoverImageUrl = string.IsNullOrWhiteSpace(dto.CoverImageUrl) ? null : dto.CoverImageUrl.Trim(),
+        CoverColorHex = string.IsNullOrWhiteSpace(dto.CoverColorHex) ? "#361268" : dto.CoverColorHex.Trim(),
+        IsFeatured = dto.IsFeatured,
+        Status = st,
+        CreatedAt = DateTimeOffset.UtcNow
+    };
+    foreach (var t in dto.TicketTypes ?? new())
+    {
+        ev.TicketTypes.Add(new TicketType
+        {
+            Id = Guid.NewGuid(),
+            Name = t.Name.Trim(),
+            NameAm = string.IsNullOrWhiteSpace(t.NameAm) ? t.Name.Trim() : t.NameAm.Trim(),
+            Price = t.Price,
+            Quantity = t.Quantity,
+            EventId = ev.Id
+        });
+    }
+    db.Events.Add(ev);
+    await db.SaveChangesAsync();
+
+    var saved = await db.Events.Include(e => e.TicketTypes).FirstAsync(e => e.Id == ev.Id);
+    return Results.Created($"/api/events/{ev.Id}", ToAdminDetailDto(saved));
+});
+
+// PUT обновить мероприятие целиком, включая синхронизацию типов билетов:
+// существующие (с Id) обновляются, новые (без Id) добавляются, отсутствующие
+// во входных данных удаляются — но только если по ним ничего не продано.
+app.MapPut("/api/admin/events/{id:guid}", async (AppDbContext db, Guid id, SaveAdminEventDto dto) =>
+{
+    var validation = ValidateAdminEvent(dto);
+    if (validation is not null) return validation;
+    if (!await db.Venues.AnyAsync(v => v.Id == dto.VenueId))
+        return Results.BadRequest(new { error = "Площадка не найдена." });
+
+    var ev = await db.Events.Include(e => e.TicketTypes).FirstOrDefaultAsync(e => e.Id == id);
+    if (ev is null) return Results.NotFound(new { error = "Мероприятие не найдено." });
+
+    Enum.TryParse<EventCategory>(dto.Category, true, out var cat);
+    Enum.TryParse<EventStatus>(dto.Status, true, out var st);
+
+    ev.Title = dto.Title.Trim();
+    ev.TitleAm = string.IsNullOrWhiteSpace(dto.TitleAm) ? dto.Title.Trim() : dto.TitleAm.Trim();
+    ev.Description = (dto.Description ?? "").Trim();
+    ev.DescriptionAm = string.IsNullOrWhiteSpace(dto.DescriptionAm) ? (dto.Description ?? "").Trim() : dto.DescriptionAm.Trim();
+    ev.Category = cat;
+    ev.StartsAt = dto.StartsAt.ToUniversalTime();
+    ev.VenueId = dto.VenueId;
+    ev.CoverImageUrl = string.IsNullOrWhiteSpace(dto.CoverImageUrl) ? null : dto.CoverImageUrl.Trim();
+    if (!string.IsNullOrWhiteSpace(dto.CoverColorHex)) ev.CoverColorHex = dto.CoverColorHex.Trim();
+    ev.IsFeatured = dto.IsFeatured;
+    ev.Status = st;
+
+    var incoming = dto.TicketTypes ?? new();
+    var incomingIds = incoming.Where(t => t.Id.HasValue).Select(t => t.Id!.Value).ToHashSet();
+
+    foreach (var existing in ev.TicketTypes.Where(t => !incomingIds.Contains(t.Id)).ToList())
+    {
+        if (existing.Sold > 0)
+            return Results.Conflict(new { error = $"Нельзя удалить тип билета «{existing.Name}» — уже проданы билеты." });
+        db.TicketTypes.Remove(existing);
+    }
+
+    foreach (var t in incoming)
+    {
+        if (t.Id.HasValue)
+        {
+            var existing = ev.TicketTypes.FirstOrDefault(x => x.Id == t.Id.Value);
+            if (existing is null) continue;
+            if (t.Quantity < existing.Sold)
+                return Results.BadRequest(new { error = $"Количество мест «{existing.Name}» не может быть меньше уже проданных ({existing.Sold})." });
+            existing.Name = t.Name.Trim();
+            existing.NameAm = string.IsNullOrWhiteSpace(t.NameAm) ? t.Name.Trim() : t.NameAm.Trim();
+            existing.Price = t.Price;
+            existing.Quantity = t.Quantity;
+        }
+        else
+        {
+            db.TicketTypes.Add(new TicketType
+            {
+                Id = Guid.NewGuid(),
+                Name = t.Name.Trim(),
+                NameAm = string.IsNullOrWhiteSpace(t.NameAm) ? t.Name.Trim() : t.NameAm.Trim(),
+                Price = t.Price,
+                Quantity = t.Quantity,
+                EventId = ev.Id
+            });
+        }
+    }
+
+    await db.SaveChangesAsync();
+
+    var saved = await db.Events.Include(e => e.TicketTypes).FirstAsync(e => e.Id == id);
+    return Results.Ok(ToAdminDetailDto(saved));
+});
+
 // ─── РЕШЕНИЕ ПОКУПАТЕЛЯ по перенесённому событию ─────────────────────
 // POST /api/tickets/{id}/reschedule/confirm — иду на новую дату (QR остаётся).
 app.MapPost("/api/tickets/{id:guid}/reschedule/confirm", async (AppDbContext db, Guid id) =>
@@ -604,8 +774,14 @@ app.MapGet("/api/events/{eventId:guid}/layout", async (AppDbContext db, Guid eve
 // POST создать/привязать схему к мероприятию
 app.MapPost("/api/events/{eventId:guid}/layout", async (AppDbContext db, HttpRequest http, Guid eventId, CreateEventLayoutDto dto) =>
 {
-    var guard = await OrganizerEndpoints.RequireOwnerAsync(db, http, eventId);
-    if (guard is not null) return guard;
+    // Проверка владельца отключена для демо-режима (вход не требуется).
+    // var guard = await OrganizerEndpoints.RequireOwnerAsync(db, http, eventId);
+    // if (guard is not null) return guard;
+
+    // Отвязываем проданные билеты от старых мест (у билета остаётся снимок
+    // TypeName/Price), иначе FK Tickets→EventSeats заблокирует удаление схемы.
+    await db.Tickets.Where(t => t.EventId == eventId && t.EventSeatId != null)
+        .ExecuteUpdateAsync(s => s.SetProperty(t => t.EventSeatId, (Guid?)null));
 
     // Заменяем существующую схему, если была (удаляем отдельным SaveChanges,
     // чтобы не нарушить уникальный индекс по EventId при вставке новой).
@@ -638,14 +814,20 @@ app.MapPost("/api/events/{eventId:guid}/layout", async (AppDbContext db, HttpReq
 // PUT редактировать схему конкретного мероприятия
 app.MapPut("/api/events/{eventId:guid}/layout", async (AppDbContext db, HttpRequest http, Guid eventId, CreateEventLayoutDto dto) =>
 {
-    var guard = await OrganizerEndpoints.RequireOwnerAsync(db, http, eventId);
-    if (guard is not null) return guard;
+    // Проверка владельца отключена для демо-режима (вход не требуется).
+    // var guard = await OrganizerEndpoints.RequireOwnerAsync(db, http, eventId);
+    // if (guard is not null) return guard;
 
     var layout = await db.EventLayouts.Include(l => l.Floors)
         .FirstOrDefaultAsync(l => l.EventId == eventId);
     if (layout is null) return Results.NotFound();
 
     layout.HasSeatingPlan = dto.HasSeatingPlan;
+
+    // Отвязываем проданные билеты от старых мест (снимок TypeName/Price у билета
+    // остаётся), иначе FK Tickets→EventSeats заблокирует удаление старых мест.
+    await db.Tickets.Where(t => t.EventId == eventId && t.EventSeatId != null)
+        .ExecuteUpdateAsync(s => s.SetProperty(t => t.EventSeatId, (Guid?)null));
 
     // Как и в PUT шаблона: удалить старые этажи отдельно, новые — через Add(),
     // иначе EF шлёт UPDATE для несуществующих строк (concurrency 500).
@@ -776,15 +958,67 @@ app.Map("/ws/events/{eventId:guid}/seats", async (HttpContext ctx, Guid eventId,
     }
 });
 
+// ══════════════════════════════════════════════════════════════════════════
+//  WEBSOCKET — /ws/validator?token=...  (реалтайм-счётчики для валидатора)
+//  Событие берётся не из query, а из самого токена — валидатор жёстко
+//  привязан к одному мероприятию в БД.
+// ══════════════════════════════════════════════════════════════════════════
+app.Map("/ws/validator", async (HttpContext ctx, ValidatorHub hub, IServiceScopeFactory scopes) =>
+{
+    if (!ctx.WebSockets.IsWebSocketRequest)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status400BadRequest;
+        return;
+    }
+
+    var wsToken = ctx.Request.Query["token"].ToString();
+    Validator? validator;
+    using (var authScope = scopes.CreateScope())
+    {
+        var authDb = authScope.ServiceProvider.GetRequiredService<AppDbContext>();
+        validator = string.IsNullOrWhiteSpace(wsToken)
+            ? null
+            : await authDb.Validators.FirstOrDefaultAsync(v => v.SessionToken == wsToken);
+    }
+    if (validator is null)
+    {
+        ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
+    var socket = await ctx.WebSockets.AcceptWebSocketAsync();
+    var connId = Guid.NewGuid().ToString("N");
+    hub.Add(new ValidatorHub.Connection { ConnectionId = connId, Socket = socket, EventId = validator.EventId });
+
+    await ValidatorHub.SendAsync(socket, new { type = "connected" });
+
+    var buffer = new byte[4 * 1024];
+    try
+    {
+        while (socket.State == WebSocketState.Open)
+        {
+            var result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), CancellationToken.None);
+            if (result.MessageType == WebSocketMessageType.Close) break;
+        }
+    }
+    catch (WebSocketException) { /* соединение оборвалось */ }
+    finally
+    {
+        hub.Remove(validator.EventId, connId);
+        if (socket.State == WebSocketState.Open)
+            await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None);
+    }
+});
+
 app.MapGet("/", () => "Telcell Tickets API · OK");
 
 app.MapOrganizerEndpoints();
+app.MapValidatorEndpoints();
 
-app.MapPost("/api/uploads", async (HttpRequest http, IWebHostEnvironment env, AppDbContext db) =>
+// Загрузка обложки/фото мероприятия из веб-админки. Без Bearer-токена —
+// панель не имеет своего входа (см. /api/venue-layouts и /api/admin/* выше).
+app.MapPost("/api/uploads", async (HttpRequest http, IWebHostEnvironment env) =>
 {
-    var user = await OrganizerEndpoints.CurrentUserAsync(db, http);
-    if (user is null || (!user.IsOrganizer && !user.IsAdmin)) return Results.Unauthorized();
-
     if (!http.HasFormContentType) return Results.BadRequest(new { error = "Ожидается multipart/form-data." });
     var form = await http.ReadFormAsync();
     var file = form.Files.FirstOrDefault();

@@ -175,6 +175,26 @@ public class Ticket
     // Кому передан билет (email/телефон получателя), если Status == Transferred.
     public string? TransferredTo { get; set; }
     public DateTimeOffset? TransferredAt { get; set; }
+
+    // Кто из контролёров (Validator) отсканировал билет на входе.
+    public Guid? ScannedByValidatorId { get; set; }
+    public Validator? ScannedByValidator { get; set; }
+}
+
+/// <summary>Контролёр на входе — сканирует QR-билеты одного мероприятия.
+/// Отдельная авторизация на каждое мероприятие (email + пароль).</summary>
+public class Validator
+{
+    public Guid Id { get; set; }
+    public string Email { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+
+    public Guid EventId { get; set; }
+    public Event? Event { get; set; }
+
+    public string? SessionToken { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public enum OrderStatus

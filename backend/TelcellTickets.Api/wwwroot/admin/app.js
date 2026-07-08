@@ -85,13 +85,124 @@ async function route() {
     setActiveTab('events');
     const eventId = hash.split('/')[2];
     await openEventEditor(eventId);
+  } else if (hash.startsWith('#/event-form')) {
+    setActiveTab('events');
+    const id = hash.split('/')[2];
+    await renderEventForm(id);
   } else if (hash.startsWith('#/events')) {
     setActiveTab('events');
     await renderEvents();
+  } else if (hash.startsWith('#/validators')) {
+    setActiveTab('validators');
+    await renderValidators();
   } else {
     setActiveTab('layouts');
     await renderLayouts();
   }
+}
+
+// ── Контролёры (аккаунты для приложения-сканера tt_scan) ────────────────
+async function renderValidators() {
+  const v = view();
+  v.innerHTML = `
+    <div class="page">
+      <div class="page-head">
+        <h1>Контролёры</h1>
+        <button class="btn btn-primary" id="new-validator">＋ Создать контролёра</button>
+      </div>
+      <p class="muted" style="margin:-8px 0 20px;color:var(--ink-2)">
+        Аккаунты для приложения-сканера (проверка билетов на входе). Выдайте контролёру
+        его email и пароль — он войдёт в приложение-сканер и будет сканировать QR билетов
+        своего мероприятия.
+      </p>
+      <div id="validators-list"><div class="empty">Загрузка…</div></div>
+    </div>`;
+
+  v.querySelector('#new-validator').onclick = () => openValidatorForm();
+
+  const list = v.querySelector('#validators-list');
+  try {
+    const items = await API.listValidators();
+    if (!items.length) {
+      list.innerHTML = `<div class="empty">Контролёров пока нет. Создайте первого.</div>`;
+      return;
+    }
+    // Группируем по мероприятию.
+    const byEvent = {};
+    for (const x of items) (byEvent[x.eventTitle] ||= []).push(x);
+    list.innerHTML = Object.entries(byEvent).map(([title, arr]) => `
+      <div style="margin-bottom:24px">
+        <div style="font-weight:700;font-size:15px;margin-bottom:10px">${title}</div>
+        ${arr.map(x => `
+          <div class="event-row" data-id="${x.id}">
+            <div>
+              <div class="ev-title">${x.displayName}</div>
+              <div class="ev-meta">${x.email}</div>
+            </div>
+            <button class="btn btn-outline btn-sm" data-del="${x.id}">Удалить</button>
+          </div>`).join('')}
+      </div>`).join('');
+    list.querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+      UI.confirm('Удалить контролёра? Он больше не сможет войти в сканер.', async () => {
+        try { await API.deleteValidator(b.dataset.del); renderValidators(); }
+        catch (e) { UI.toast(e.message, 'err'); }
+      });
+    });
+  } catch (e) {
+    list.innerHTML = `<div class="empty">Ошибка: ${e.message}</div>`;
+  }
+}
+
+// Форма создания контролёра: выбрать мероприятие + данные → показать логин/пароль.
+async function openValidatorForm() {
+  let events = [];
+  try { events = await API.listEvents(); } catch {}
+  if (!events.length) { UI.toast('Сначала добавьте мероприятия', 'err'); return; }
+
+  const rndPass = 'sk' + Math.random().toString(36).slice(2, 8);
+  UI.modal({
+    title: 'Новый контролёр',
+    okText: 'Создать',
+    body: `
+      <div class="row"><label>Мероприятие</label>
+        <select id="vf-event">${events.map(e => `<option value="${e.id}">${e.title}</option>`).join('')}</select>
+      </div>
+      <div class="row"><label>Имя контролёра</label><input id="vf-name" type="text" placeholder="Напр. Вход №1"></div>
+      <div class="row"><label>Email (логин)</label><input id="vf-email" type="text" placeholder="control1@telcell.am"></div>
+      <div class="row"><label>Пароль</label><input id="vf-pass" type="text" value="${rndPass}"></div>`,
+    onOk: async (root) => {
+      const eventId = root.querySelector('#vf-event').value;
+      const displayName = root.querySelector('#vf-name').value.trim();
+      const email = root.querySelector('#vf-email').value.trim();
+      const password = root.querySelector('#vf-pass').value.trim();
+      if (!displayName || !email || password.length < 6) {
+        UI.toast('Заполните имя, email и пароль (от 6 символов)', 'err');
+        return false;
+      }
+      try {
+        await API.createValidator(eventId, { email, password, displayName });
+        showValidatorCreds(email, password);
+        renderValidators();
+        return true;
+      } catch (e) { UI.toast(e.message, 'err'); return false; }
+    }
+  });
+}
+
+// Показать выданные учётные данные (один раз — пароль в открытом виде).
+function showValidatorCreds(email, password) {
+  UI.modal({
+    title: 'Контролёр создан',
+    okText: 'Готово',
+    body: `
+      <p style="margin:0 0 14px;color:var(--ink-2)">Передайте эти данные контролёру для входа
+      в приложение-сканер. Пароль показывается только сейчас.</p>
+      <div class="creds">
+        <div class="creds-row"><span>Email</span><b>${email}</b></div>
+        <div class="creds-row"><span>Пароль</span><b>${password}</b></div>
+      </div>`,
+    onMount: (r) => { const c = r.querySelector('[data-cancel]'); if (c) c.style.display = 'none'; }
+  });
 }
 
 // ── Список шаблонов ─────────────────────────────────────────────────────
@@ -158,11 +269,20 @@ async function openLayoutEditor(id) {
 // ════════════════════════════��═════════════════════════════════════════════
 async function renderEvents() {
   const v = view();
-  v.innerHTML = `<div class="page"><div class="page-head"><h1>Мероприятия</h1></div><div id="events-list"><div class="empty">Загрузка…</div></div></div>`;
+  v.innerHTML = `
+    <div class="page">
+      <div class="page-head">
+        <h1>Мероприятия</h1>
+        <button class="btn btn-primary" id="new-event">＋ Создать мероприятие</button>
+      </div>
+      <div id="events-list"><div class="empty">Загрузка…</div></div>
+    </div>`;
+  v.querySelector('#new-event').onclick = () => location.hash = '#/event-form';
+
   const list = v.querySelector('#events-list');
   try {
-    const events = await API.listEvents();
-    if (!events.length) { list.innerHTML = `<div class="empty">Мероприятий нет.</div>`; return; }
+    const events = await API.adminListEvents();
+    if (!events.length) { list.innerHTML = `<div class="empty">Мероприятий нет. Создайте первое.</div>`; return; }
     // Подтягиваем статус схемы по каждому событию
     const layouts = await Promise.all(events.map(e => API.getEventLayout(e.id)));
     list.innerHTML = events.map((e, i) => {
@@ -183,12 +303,14 @@ async function renderEvents() {
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
             ${stBadge}
             <span class="badge ${hasPlan ? 'plan' : 'plus'}">${hasPlan ? 'Схема зала' : 'Плюсики'}</span>
+            <button class="btn btn-outline btn-sm" data-edit="${e.id}">Редактировать</button>
             <button class="btn btn-outline btn-sm" data-config="${e.id}">Схема зала…</button>
             ${st !== 'Cancelled' ? `<button class="btn btn-outline btn-sm" data-reschedule="${e.id}">Перенести…</button>
             <button class="btn btn-outline btn-sm" style="color:#c0392b;border-color:#c0392b" data-cancel="${e.id}">Отменить…</button>` : ''}
           </div>
         </div>`;
     }).join('');
+    list.querySelectorAll('[data-edit]').forEach(btn => btn.onclick = () => location.hash = '#/event-form/' + btn.dataset.edit);
     list.querySelectorAll('[data-config]').forEach(btn => btn.onclick = () => {
       const ev = events.find(x => x.id === btn.dataset.config);
       configureEventSeating(ev, layouts[events.indexOf(ev)]);
@@ -317,6 +439,236 @@ async function pickTemplate(ev, closeParent) {
       };
     }
   });
+}
+
+// ── Форма создания/редактирования мероприятия ──────────────────────────
+const EVENT_CATEGORIES = [
+  ['Concert', 'Концерт'], ['Theatre', 'Театр'], ['Festival', 'Фестиваль'],
+  ['Conference', 'Конференция'], ['Exhibition', 'Выставка'], ['Sport', 'Спорт'], ['Other', 'Другое'],
+];
+const EVENT_STATUSES = [['Draft', 'Черновик'], ['Published', 'Опубликовано']];
+
+function toLocalDateTimeInput(iso) {
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function renderEventForm(id) {
+  await ensureVenues();
+  if (!VENUES.length) {
+    view().innerHTML = `<div class="page"><div class="empty">Нет площадок в базе — сначала добавьте Venue.</div></div>`;
+    return;
+  }
+
+  let ev = null;
+  if (id) {
+    try { ev = await API.adminEvent(id); }
+    catch (e) { UI.toast('Не удалось загрузить мероприятие', 'err'); location.hash = '#/events'; return; }
+  }
+
+  const v = view();
+  v.innerHTML = `
+    <div class="page">
+      <div class="page-head">
+        <h1>${ev ? 'Редактировать мероприятие' : 'Новое мероприятие'}</h1>
+        <button class="btn btn-ghost" id="ev-back">← К списку</button>
+      </div>
+      <div class="event-form-card">
+        <div class="ff-row">
+          <div class="ff-field">
+            <label>Название</label>
+            <input type="text" id="f-title" placeholder="Например, System of a Down · Yerevan">
+          </div>
+          <div class="ff-field">
+            <label>Название (арм., опционально)</label>
+            <input type="text" id="f-titleAm">
+          </div>
+        </div>
+        <div class="ff-row">
+          <div class="ff-field">
+            <label>Описание</label>
+            <textarea id="f-desc" rows="3"></textarea>
+          </div>
+          <div class="ff-field">
+            <label>Описание (арм., опционально)</label>
+            <textarea id="f-descAm" rows="3"></textarea>
+          </div>
+        </div>
+        <div class="ff-row">
+          <div class="ff-field">
+            <label>Категория</label>
+            <select id="f-category">${EVENT_CATEGORIES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+          </div>
+          <div class="ff-field">
+            <label>Площадка</label>
+            <select id="f-venue">${VENUES.map(x => `<option value="${x.id}">${x.name}</option>`).join('')}</select>
+          </div>
+        </div>
+        <div class="ff-row">
+          <div class="ff-field">
+            <label>Дата и время начала</label>
+            <input type="datetime-local" id="f-startsAt">
+          </div>
+          <div class="ff-field">
+            <label>Статус</label>
+            <select id="f-status"></select>
+          </div>
+        </div>
+        <div class="ff-row">
+          <div class="ff-field">
+            <label>Обложка — фото</label>
+            <div class="cover-upload">
+              <div class="cover-preview" id="cover-preview"><span>Нет фото</span></div>
+              <div>
+                <input type="file" id="f-cover-file" accept=".jpg,.jpeg,.png,.webp" style="display:none">
+                <button type="button" class="btn btn-outline btn-sm" id="cover-pick">Загрузить фото…</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="cover-clear">Убрать</button>
+                <div class="ff-hint">JPG, PNG или WEBP, до 5 МБ. Без фото используется цветная обложка.</div>
+              </div>
+            </div>
+          </div>
+          <div class="ff-field">
+            <label>Цвет обложки (если без фото)</label>
+            <input type="color" id="f-color" class="bp-color">
+          </div>
+        </div>
+        <div class="ff-row">
+          <label class="ff-checkbox"><input type="checkbox" id="f-featured"> Рекомендуемое (Featured)</label>
+        </div>
+
+        <h3 class="ff-subhead">Типы билетов</h3>
+        <div id="ticket-types"></div>
+        <button type="button" class="btn btn-ghost btn-sm" id="add-ticket-type">＋ Добавить тип билета</button>
+
+        <div class="ff-actions">
+          <button class="btn btn-ghost" id="ev-cancel">Отмена</button>
+          <button class="btn btn-primary" id="ev-save">${ev ? 'Сохранить' : 'Создать мероприятие'}</button>
+        </div>
+      </div>
+    </div>`;
+
+  const $ = (sel) => v.querySelector(sel);
+
+  // ── Статус: временный option, если текущий статус вне Draft/Published
+  // (например Cancelled/Rescheduled) — чтобы сохранение без изменения поля
+  // не сбрасывало жизненный цикл события.
+  const statusSel = $('#f-status');
+  statusSel.innerHTML = EVENT_STATUSES.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+  if (ev && !EVENT_STATUSES.some(([k]) => k === ev.status)) {
+    const opt = document.createElement('option');
+    opt.value = ev.status; opt.textContent = `${ev.status} (текущий)`;
+    statusSel.appendChild(opt);
+  }
+  statusSel.value = ev?.status || 'Published';
+
+  $('#f-title').value = ev?.title || '';
+  $('#f-titleAm').value = ev?.titleAm || '';
+  $('#f-desc').value = ev?.description || '';
+  $('#f-descAm').value = ev?.descriptionAm || '';
+  $('#f-category').value = ev?.category || 'Concert';
+  $('#f-venue').value = ev?.venueId || VENUES[0].id;
+  $('#f-color').value = ev?.coverColorHex || '#361268';
+  $('#f-featured').checked = !!ev?.isFeatured;
+  $('#f-startsAt').value = ev?.startsAt ? toLocalDateTimeInput(ev.startsAt) : '';
+
+  let coverUrl = ev?.coverImageUrl || null;
+  const preview = $('#cover-preview');
+  const renderCoverPreview = () => {
+    preview.innerHTML = coverUrl ? `<img src="${coverUrl}" alt="">` : `<span>Нет фото</span>`;
+  };
+  renderCoverPreview();
+
+  $('#cover-pick').onclick = () => $('#f-cover-file').click();
+  $('#cover-clear').onclick = () => { coverUrl = null; renderCoverPreview(); };
+  $('#f-cover-file').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+      const r = await API.upload(file);
+      coverUrl = r.url;
+      renderCoverPreview();
+      UI.toast('Фото загружено', 'ok');
+    } catch (err) { UI.toast(err.message, 'err'); }
+    e.target.value = '';
+  };
+
+  // ── Типы билетов ────────────────────────────────────────────────────
+  const rowsHost = $('#ticket-types');
+  const types = ev ? ev.ticketTypes.map(t => ({ ...t })) : [];
+
+  function drawTypes() {
+    rowsHost.innerHTML = types.map((_, i) => `
+      <div class="tt-row" data-i="${i}">
+        <input type="text" class="tt-name" placeholder="Название (например, VIP)">
+        <input type="text" class="tt-nameAm" placeholder="Арм. (опционально)">
+        <input type="number" class="tt-price" placeholder="Цена, AMD" min="0" step="100">
+        <input type="number" class="tt-qty" placeholder="Количество" min="0" step="1">
+        <button type="button" class="btn btn-ghost btn-sm tt-remove">✕</button>
+      </div>`).join('');
+    rowsHost.querySelectorAll('.tt-row').forEach((row) => {
+      const i = Number(row.dataset.i);
+      const t = types[i];
+      row.querySelector('.tt-name').value = t.name || '';
+      row.querySelector('.tt-nameAm').value = t.nameAm || '';
+      row.querySelector('.tt-price').value = t.price ?? '';
+      row.querySelector('.tt-qty').value = t.quantity ?? '';
+      if (t.sold) {
+        const s = document.createElement('span');
+        s.className = 'tt-sold'; s.textContent = `Продано: ${t.sold}`;
+        row.insertBefore(s, row.querySelector('.tt-remove'));
+      }
+      row.querySelector('.tt-name').oninput = (e) => t.name = e.target.value;
+      row.querySelector('.tt-nameAm').oninput = (e) => t.nameAm = e.target.value;
+      row.querySelector('.tt-price').oninput = (e) => t.price = e.target.value;
+      row.querySelector('.tt-qty').oninput = (e) => t.quantity = e.target.value;
+      row.querySelector('.tt-remove').onclick = () => {
+        if (t.sold) { UI.toast('Нельзя удалить тип билета — уже есть проданные билеты.', 'err'); return; }
+        types.splice(i, 1);
+        drawTypes();
+      };
+    });
+  }
+  drawTypes();
+  $('#add-ticket-type').onclick = () => { types.push({ id: null, name: '', nameAm: '', price: 0, quantity: 0, sold: 0 }); drawTypes(); };
+
+  $('#ev-back').onclick = $('#ev-cancel').onclick = () => location.hash = '#/events';
+
+  $('#ev-save').onclick = async () => {
+    const title = $('#f-title').value.trim();
+    if (title.length < 2) { UI.toast('Укажите название мероприятия.', 'err'); return; }
+    const venueId = $('#f-venue').value;
+    const startsAtRaw = $('#f-startsAt').value;
+    if (!startsAtRaw) { UI.toast('Укажите дату и время начала.', 'err'); return; }
+    if (types.some(t => !(t.name || '').trim())) { UI.toast('У каждого типа билета должно быть название (или удалите пустую строку).', 'err'); return; }
+
+    const dto = {
+      title,
+      titleAm: $('#f-titleAm').value.trim() || null,
+      description: $('#f-desc').value.trim(),
+      descriptionAm: $('#f-descAm').value.trim() || null,
+      category: $('#f-category').value,
+      startsAt: new Date(startsAtRaw).toISOString(),
+      venueId,
+      coverImageUrl: coverUrl,
+      coverColorHex: $('#f-color').value,
+      isFeatured: $('#f-featured').checked,
+      status: statusSel.value,
+      ticketTypes: types.map(t => ({
+        id: t.id || null,
+        name: t.name.trim(),
+        nameAm: (t.nameAm || '').trim() || null,
+        price: Number(t.price) || 0,
+        quantity: Math.max(0, parseInt(t.quantity, 10) || 0),
+      })),
+    };
+
+    try {
+      if (ev) { await API.updateAdminEvent(ev.id, dto); UI.toast('Мероприятие сохранено', 'ok'); }
+      else { await API.createAdminEvent(dto); UI.toast('Мероприятие создано', 'ok'); }
+      location.hash = '#/events';
+    } catch (e) { UI.toast(e.message, 'err'); }
+  };
 }
 
 // Редактор схемы конкретного мероприятия

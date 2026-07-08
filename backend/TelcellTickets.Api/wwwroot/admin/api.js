@@ -52,6 +52,13 @@ const API = (() => {
     me: () => req('GET', '/api/organizer/me'),
 
     venues: () => req('GET', '/api/venues'),
+    listEvents: () => req('GET', '/api/events'),
+
+    // ── Админка: мероприятия (список без фильтра по статусу, создание, правка) ──
+    adminListEvents: () => req('GET', '/api/admin/events'),
+    adminEvent: (id) => req('GET', `/api/admin/events/${id}`),
+    createAdminEvent: (dto) => req('POST', '/api/admin/events', dto),
+    updateAdminEvent: (id, dto) => req('PUT', `/api/admin/events/${id}`, dto),
 
     listLayouts: (search = '', venueId = '') => {
       const p = new URLSearchParams();
@@ -89,5 +96,10 @@ const API = (() => {
     // Отмена / перенос события
     cancelEvent: (eventId) => req('POST', `/api/admin/events/${eventId}/cancel`),
     rescheduleEvent: (eventId, dto) => req('POST', `/api/admin/events/${eventId}/reschedule`, dto),
+
+    // ── Контролёры (аккаунты для приложения-сканера) ──
+    listValidators: () => req('GET', '/api/validators'),
+    createValidator: (eventId, dto) => req('POST', `/api/organizer/events/${eventId}/validators`, dto),
+    deleteValidator: (id) => req('DELETE', `/api/validators/${id}`),
   };
 })();

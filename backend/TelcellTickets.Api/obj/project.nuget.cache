@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "4iOz20VZCIM=",
+  "dgSpecHash": "jS7HNiPiGnM=",
   "success": true,
-  "projectFilePath": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
+  "projectFilePath": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\David\\.nuget\\packages\\humanizer.core\\2.14.1\\humanizer.core.2.14.1.nupkg.sha512",
     "C:\\Users\\David\\.nuget\\packages\\microsoft.bcl.asyncinterfaces\\6.0.0\\microsoft.bcl.asyncinterfaces.6.0.0.nupkg.sha512",

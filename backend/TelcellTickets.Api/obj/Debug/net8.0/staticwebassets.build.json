@@ -1,6 +1,6 @@
 {
   "Version": 1,
-  "Hash": "PLnxlsT9Nd3p4Ah5zsQu6HYYa66Z4oFLMk+yiLUXIQ8=",
+  "Hash": "zRH9AwX8bvBzqCm4FgmJC7lVCbAYaBmlFSbDaFUOqj4=",
   "Source": "TelcellTickets.Api",
   "BasePath": "_content/TelcellTickets.Api",
   "Mode": "Default",
@@ -10,17 +10,17 @@
     {
       "Name": "TelcellTickets.Api\\wwwroot",
       "Source": "TelcellTickets.Api",
-      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "Pattern": "**"
     }
   ],
   "Assets": [
     {
-      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\api.js",
+      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\api.js",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/api.js",
       "AssetKind": "All",
@@ -36,10 +36,10 @@
       "OriginalItemSpec": "wwwroot\\admin\\api.js"
     },
     {
-      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\app.js",
+      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\app.js",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/app.js",
       "AssetKind": "All",
@@ -55,10 +55,10 @@
       "OriginalItemSpec": "wwwroot\\admin\\app.js"
     },
     {
-      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\editor.js",
+      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\editor.js",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/editor.js",
       "AssetKind": "All",
@@ -74,10 +74,10 @@
       "OriginalItemSpec": "wwwroot\\admin\\editor.js"
     },
     {
-      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\index.html",
+      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\index.html",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/index.html",
       "AssetKind": "All",
@@ -93,10 +93,10 @@
       "OriginalItemSpec": "wwwroot\\admin\\index.html"
     },
     {
-      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\styles.css",
+      "Identity": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\admin\\styles.css",
       "SourceId": "TelcellTickets.Api",
       "SourceType": "Discovered",
-      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
+      "ContentRoot": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\wwwroot\\",
       "BasePath": "_content/TelcellTickets.Api",
       "RelativePath": "admin/styles.css",
       "AssetKind": "All",

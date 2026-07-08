@@ -172,6 +172,15 @@ class WsSeatingRealtime implements SeatingRealtime {
 
   @override
   Future<void> close() async {
+    // Явный уход с экрана (кнопка «назад», выход после покупки) — снимаем свои
+    // резервы сразу, чтобы места не висели занятыми до истечения 5-минутного
+    // таймера. Проданные места сервер игнорирует (их резервы уже удалены при
+    // оплате), так что после покупки это безопасный no-op.
+    if (!_closed && _channel != null) {
+      try {
+        _channel!.sink.add(jsonEncode({'type': 'release'}));
+      } catch (_) {/* соединение уже мертво — подберёт серверный таймер */}
+    }
     _closed = true;
     _reconnectTimer?.cancel();
     await _sub?.cancel();

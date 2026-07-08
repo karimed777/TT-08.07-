@@ -170,3 +170,61 @@ public record EventBuyersPageDto(
     int Page,
     int PageSize,
     IEnumerable<EventBuyerDto> Items);
+
+// ─── Админка: создание/редактирование мероприятий ────────────────────────
+
+/// <summary>Тип билета в запросе на создание/редактирование события.
+/// Id=null — новый тип, добавляется; Id заполнен — обновление существующего.</summary>
+public record TicketTypeInputDto(Guid? Id, string Name, string? NameAm, decimal Price, int Quantity);
+
+public record SaveAdminEventDto(
+    string Title,
+    string? TitleAm,
+    string? Description,
+    string? DescriptionAm,
+    string Category,
+    DateTimeOffset StartsAt,
+    Guid VenueId,
+    string? CoverImageUrl,
+    string? CoverColorHex,
+    bool IsFeatured,
+    string Status,
+    List<TicketTypeInputDto>? TicketTypes);
+
+public record AdminTicketTypeDto(Guid Id, string Name, string NameAm, decimal Price, int Quantity, int Sold);
+
+/// <summary>Полная карточка события для формы редактирования в админке
+/// (в отличие от публичного EventDto содержит Quantity/Sold, а не Available).</summary>
+public record AdminEventDetailDto(
+    Guid Id,
+    string Title,
+    string TitleAm,
+    string Description,
+    string DescriptionAm,
+    string Category,
+    DateTimeOffset StartsAt,
+    Guid VenueId,
+    string? CoverImageUrl,
+    string CoverColorHex,
+    bool IsFeatured,
+    string Status,
+    IEnumerable<AdminTicketTypeDto> TicketTypes);
+
+// ─── Валидатор (контролёр на входе) ──────────────────────────────────────
+
+public record ValidatorLoginDto(string Email, string Password);
+
+public record ValidatorDto(Guid Id, string Email, string DisplayName, Guid EventId, string EventTitle);
+
+public record ValidatorAuthResultDto(string Token, ValidatorDto Validator);
+
+public record ValidatorScanRequestDto(string QrCode);
+
+public record ValidatorScanResultDto(string Status, string? Seat = null, string? Holder = null);
+
+public record ValidatorStatsDto(int Total, int Scanned, int Remaining);
+
+/// <summary>Организатор/админ заводит аккаунт контролёра под своё мероприятие.</summary>
+public record CreateValidatorDto(string Email, string Password, string DisplayName);
+
+public record CreatedValidatorDto(Guid Id, string Email, string DisplayName, Guid EventId);
