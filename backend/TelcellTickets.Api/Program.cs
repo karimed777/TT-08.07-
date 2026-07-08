@@ -10,6 +10,10 @@ using TelcellTickets.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// dotnet user-secrets по умолчанию подключаются только в Development —
+// здесь сервер запускается как Production, поэтому подключаем явно.
+builder.Configuration.AddUserSecrets<Program>(optional: true);
+
 // ─── Postgres через EF Core ──────────────────────────────────────────
 var cs = builder.Configuration.GetConnectionString("Postgres")
          ?? "Host=localhost;Port=5432;Database=telcell_tickets;Username=postgres;Password=postgres";
@@ -29,6 +33,9 @@ builder.Services.AddHostedService<ReservationCleanupService>();
 
 // ─── Валидатор (контролёр на входе): WebSocket-хаб счётчиков ─────────────
 builder.Services.AddSingleton<ValidatorHub>();
+
+// ─── Email (коды подтверждения + билеты с QR через Resend HTTP-API) ─────
+builder.Services.AddHttpClient<EmailService>();
 
 var app = builder.Build();
 
@@ -132,7 +139,7 @@ app.MapGet("/api/map/events", async (AppDbContext db) =>
 });
 
 // ─── ПОКУПКА: mock-оплата → заказ Paid + билеты с QR (90 сек flow) ────
-app.MapPost("/api/checkout", async (AppDbContext db, SeatHub hub, CheckoutRequestDto req) =>
+app.MapPost("/api/checkout", async (AppDbContext db, SeatHub hub, EmailService emailService, CheckoutRequestDto req) =>
 {
     // ── Покупка по схеме зала (выбраны конкретные места) ────────────────
     if (req.SelectedSeatIds is { Count: > 0 })
@@ -204,6 +211,13 @@ app.MapPost("/api/checkout", async (AppDbContext db, SeatHub hub, CheckoutReques
         foreach (var t in seatTickets)
             t.Event = await db.Events.Include(e => e.Venue).FirstAsync(e => e.Id == t.EventId);
 
+        if (!string.IsNullOrEmpty(seatUser.Email) && seatTickets.Count > 0)
+        {
+            var ev = seatTickets[0].Event!;
+            await emailService.SendTicketsAsync(seatUser.Email, ev.Title, ev.StartsAt,
+                ev.Venue?.Name ?? "", seatTickets.Select(t => (t.TypeName, t.QrToken)).ToList());
+        }
+
         return Results.Ok(new OrderResultDto(seatOrder.Id, seatOrder.Status.ToString(),
             seatOrder.Total, seatOrder.Currency, seatTickets.Select(TicketToDto)));
     }
@@ -261,6 +275,13 @@ app.MapPost("/api/checkout", async (AppDbContext db, SeatHub hub, CheckoutReques
     {
         t.Event = await db.Events.Include(e => e.Venue).FirstAsync(e => e.Id == t.EventId);
         t.TicketType = await db.TicketTypes.FirstAsync(x => x.Id == t.TicketTypeId);
+    }
+
+    if (!string.IsNullOrEmpty(user.Email) && tickets.Count > 0)
+    {
+        var ev = tickets[0].Event!;
+        await emailService.SendTicketsAsync(user.Email, ev.Title, ev.StartsAt,
+            ev.Venue?.Name ?? "", tickets.Select(t => (t.TypeName, t.QrToken)).ToList());
     }
 
     return Results.Ok(new OrderResultDto(order.Id, order.Status.ToString(),
@@ -1038,17 +1059,17 @@ app.MapPost("/api/uploads", async (HttpRequest http, IWebHostEnvironment env) =>
     return Results.Ok(new { url = $"/uploads/{name}" });
 });
 
-// ─── АВТОРИЗАЦИЯ: регистрация + вход (email/телефон + mock-OTP) ─────
-const string devOtpCode = "0000";
+// ─── АВТОРИЗАЦИЯ: регистрация + вход (email/телефон + OTP) ───────────
 const string adminPhone = "+37400000000";
 const string adminCode = "9999";
 
+static string GenerateOtp() => Random.Shared.Next(0, 10000).ToString("D4");
 static string NormalizePhone(string phone) => phone.Trim().Replace(" ", "").Replace("-", "");
 static string NormalizeEmail(string email) => email.Trim().ToLower();
 static UserDto UserToDto(AppUser u) => new(u.Id, u.DisplayName, u.Phone, u.Email, u.IsAdmin);
 
 // POST /api/auth/register - Регистрация нового пользователя
-app.MapPost("/api/auth/register", async (AppDbContext db, RegisterDto req) =>
+app.MapPost("/api/auth/register", async (AppDbContext db, EmailService emailService, RegisterDto req) =>
 {
     if (string.IsNullOrWhiteSpace(req.DisplayName) || req.DisplayName.Length < 2)
         return Results.BadRequest(new RegisterResultDto(false, "Укажите имя (минимум 2 символа)."));
@@ -1072,24 +1093,26 @@ app.MapPost("/api/auth/register", async (AppDbContext db, RegisterDto req) =>
         return Results.BadRequest(new RegisterResultDto(false, "Пользователь с таким email уже зарегистрирован."));
     
     // Создаём нового пользователя с OTP кодом
+    var code = GenerateOtp();
     var user = new AppUser
     {
         Id = Guid.NewGuid(),
         Phone = phone,
         Email = email,
         DisplayName = req.DisplayName.Trim(),
-        OtpCode = devOtpCode,
+        OtpCode = code,
         OtpExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5)
     };
-    
+
     db.Users.Add(user);
     await db.SaveChangesAsync();
-    
-    return Results.Ok(new RegisterResultDto(true, null, user.OtpCode));
+    await emailService.SendOtpCodeAsync(user.Email!, code);
+
+    return Results.Ok(new RegisterResultDto(true, null, emailService.IsConfigured ? null : code));
 });
 
 // POST /api/auth/login/request - Запрос кода для входа (email или телефон)
-app.MapPost("/api/auth/login/request", async (AppDbContext db, LoginRequestDto req) =>
+app.MapPost("/api/auth/login/request", async (AppDbContext db, EmailService emailService, LoginRequestDto req) =>
 {
     if (string.IsNullOrWhiteSpace(req.Contact))
         return Results.BadRequest(new LoginRequestResultDto(false, "Укажите email или телефон."));
@@ -1113,11 +1136,15 @@ app.MapPost("/api/auth/login/request", async (AppDbContext db, LoginRequestDto r
         return Results.NotFound(new LoginRequestResultDto(false, "Пользователь с таким email или телефоном не найден."));
     
     // Генерируем OTP код
-    user.OtpCode = devOtpCode;
+    var code = GenerateOtp();
+    user.OtpCode = code;
     user.OtpExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5);
     await db.SaveChangesAsync();
-    
-    return Results.Ok(new LoginRequestResultDto(true, null, user.OtpCode));
+
+    if (!string.IsNullOrEmpty(user.Email))
+        await emailService.SendOtpCodeAsync(user.Email, code);
+
+    return Results.Ok(new LoginRequestResultDto(true, null, emailService.IsConfigured ? null : code));
 });
 
 // POST /api/auth/login/verify - Проверка кода и вход
@@ -1212,7 +1239,7 @@ app.MapPost("/api/auth/request-otp", async (AppDbContext db, RequestOtpDto req) 
         user.DisplayName = req.DisplayName!.Trim();
     }
 
-    user.OtpCode = devOtpCode;
+    user.OtpCode = GenerateOtp();
     user.OtpExpiresAt = DateTimeOffset.UtcNow.AddMinutes(5);
     await db.SaveChangesAsync();
 

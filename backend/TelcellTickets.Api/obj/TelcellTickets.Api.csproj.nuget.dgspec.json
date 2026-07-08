@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj": {}
+    "C:\\Users\\truea\\Desktop\\Telcell_Ticket(08.07)\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj": {}
   },
   "projects": {
-    "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj": {
+    "C:\\Users\\truea\\Desktop\\Telcell_Ticket(08.07)\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
+        "projectUniqueName": "C:\\Users\\truea\\Desktop\\Telcell_Ticket(08.07)\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
         "projectName": "TelcellTickets.Api",
-        "projectPath": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
-        "packagesPath": "C:\\Users\\David\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\David\\Downloads\\Telcell_Tickets_github\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\obj\\",
+        "projectPath": "C:\\Users\\truea\\Desktop\\Telcell_Ticket(08.07)\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\TelcellTickets.Api.csproj",
+        "packagesPath": "C:\\Users\\truea\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\truea\\Desktop\\Telcell_Ticket(08.07)\\Telcell_Tickets_github\\backend\\TelcellTickets.Api\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\David\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\truea\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net8.0"
@@ -52,6 +52,10 @@
             "Npgsql.EntityFrameworkCore.PostgreSQL": {
               "target": "Package",
               "version": "[8.0.4, )"
+            },
+            "QRCoder": {
+              "target": "Package",
+              "version": "[1.6.0, )"
             },
             "Swashbuckle.AspNetCore": {
               "target": "Package",

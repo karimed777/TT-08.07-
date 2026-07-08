@@ -10,10 +10,11 @@
 using System;
 using System.Reflection;
 
+[assembly: Microsoft.Extensions.Configuration.UserSecrets.UserSecretsIdAttribute("c501823a-fdbe-446f-affb-3ada80fff755")]
 [assembly: System.Reflection.AssemblyCompanyAttribute("TelcellTickets.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+8f72a2d417eb7d0636fb1071bf5c63289b74d5df")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+5255b798c43c7115e1162217c196b82d7b475685")]
 [assembly: System.Reflection.AssemblyProductAttribute("TelcellTickets.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TelcellTickets.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
