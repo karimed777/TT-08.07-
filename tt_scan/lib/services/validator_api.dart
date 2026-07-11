@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 
+import 'offline_store.dart';
+
 class ValidatorAuthResult {
   final String token;
   final String eventId;
@@ -95,11 +97,13 @@ class ValidatorApi {
   /// (200/409/404), но всегда с телом {status, seat?, holder?} — читаем
   /// тело напрямую, не бросая исключение на 404/409.
   Future<ValidatorScanResult> scan(String qrCode) async {
-    final res = await _client.post(
-      _u('/api/validator/scan'),
-      headers: _headers(),
-      body: jsonEncode({'qrCode': qrCode}),
-    );
+    final res = await _client
+        .post(
+          _u('/api/validator/scan'),
+          headers: _headers(),
+          body: jsonEncode({'qrCode': qrCode}),
+        )
+        .timeout(const Duration(seconds: 4));
     if (res.statusCode == 401) throw Exception('Сессия истекла, войдите заново.');
     final j = jsonDecode(res.body) as Map<String, dynamic>;
     return ValidatorScanResult(
@@ -107,5 +111,39 @@ class ValidatorApi {
       seat: j['seat'] as String?,
       holder: j['holder'] as String?,
     );
+  }
+
+  /// Манифест билетов события — для офлайн-кэша.
+  Future<List<ManifestTicket>> fetchManifest() async {
+    final res = await _client.get(_u('/api/validator/manifest'), headers: _headers());
+    _ensureOk(res);
+    final j = jsonDecode(res.body) as Map<String, dynamic>;
+    return (j['tickets'] as List)
+        .map((t) => ManifestTicket(
+              qrToken: t['qrToken'] as String,
+              status: t['status'] as String,
+              seat: t['seat'] as String? ?? '',
+              holder: t['holder'] as String?,
+            ))
+        .toList();
+  }
+
+  /// Батч-синхронизация офлайн-сканов (first-scan-wins на сервере).
+  Future<void> syncScans(List<PendingScan> scans) async {
+    final res = await _client
+        .post(
+          _u('/api/validator/sync'),
+          headers: _headers(),
+          body: jsonEncode({
+            'scans': scans
+                .map((s) => {
+                      'qrCode': s.qrCode,
+                      'scannedAt': s.scannedAt.toUtc().toIso8601String(),
+                    })
+                .toList(),
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+    _ensureOk(res);
   }
 }

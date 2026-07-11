@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../services/offline_store.dart';
 import '../services/validator_api.dart';
 import '../theme/app_theme.dart';
 
@@ -16,6 +17,7 @@ class ScanScreen extends StatefulWidget {
 class _ScanScreenState extends State<ScanScreen> {
   final _controller = MobileScannerController();
   bool _busy = false;
+  bool _offline = false;
   ValidatorScanResult? _result;
 
   @override
@@ -32,12 +34,26 @@ class _ScanScreenState extends State<ScanScreen> {
     setState(() => _busy = true);
     await _controller.stop();
 
+    // Сначала пробуем онлайн; если сеть недоступна — офлайн-проверка по
+    // кэшированному манифесту, скан уходит в очередь синхронизации.
     ValidatorScanResult result;
+    var offline = false;
     try {
       result = await widget.api.scan(code);
-    } catch (_) {
-      result = ValidatorScanResult(status: 'not_found');
+      // Сеть вернулась — заодно выталкиваем накопленную очередь.
+      if (OfflineStore.instance.pendingCount > 0) {
+        OfflineStore.instance.syncPending(widget.api);
+      }
+    } on Exception catch (e) {
+      if (e.toString().contains('Сессия истекла')) rethrow;
+      if (OfflineStore.instance.hasManifest) {
+        result = OfflineStore.instance.scanOffline(code);
+        offline = true;
+      } else {
+        result = ValidatorScanResult(status: 'error');
+      }
     }
+    _offline = offline;
     if (result.status == 'ok') {
       HapticFeedback.mediumImpact();
       SystemSound.play(SystemSoundType.click);
@@ -73,7 +89,7 @@ class _ScanScreenState extends State<ScanScreen> {
           fit: StackFit.expand,
           children: [
             MobileScanner(controller: _controller, onDetect: _onDetect),
-            if (_result != null) _ResultOverlay(result: _result!),
+            if (_result != null) _ResultOverlay(result: _result!, offline: _offline),
           ],
         ),
       ),
@@ -83,16 +99,18 @@ class _ScanScreenState extends State<ScanScreen> {
 
 class _ResultOverlay extends StatelessWidget {
   final ValidatorScanResult result;
-  const _ResultOverlay({required this.result});
+  final bool offline;
+  const _ResultOverlay({required this.result, this.offline = false});
 
   @override
   Widget build(BuildContext context) {
     final ok = result.status == 'ok';
     final color = ok ? AppColors.success : AppColors.error;
     final message = switch (result.status) {
-      'ok' => 'Билет действителен',
+      'ok' => offline ? 'Билет действителен (офлайн)' : 'Билет действителен',
       'already_used' => 'Билет уже использован',
       'not_found' => 'Билет не найден',
+      'error' => 'Нет сети и нет офлайн-кэша',
       _ => 'Ошибка проверки',
     };
 

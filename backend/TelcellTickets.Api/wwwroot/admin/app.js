@@ -116,9 +116,19 @@ async function renderValidators() {
         своего мероприятия.
       </p>
       <div id="validators-list"><div class="empty">Загрузка…</div></div>
+
+      <h2 style="margin:32px 0 6px;font-size:19px">Двойные проходы</h2>
+      <p class="muted" style="margin:0 0 16px;color:var(--ink-2)">
+        Один билет отсканирован двумя устройствами (обычно из-за офлайн-режима).
+        Действует правило first-scan-wins: проход засчитан тому, кто отсканировал раньше,
+        второй скан фиксируется здесь для разбора.
+      </p>
+      <div id="conflicts-list"><div class="empty">Загрузка…</div></div>
     </div>`;
 
   v.querySelector('#new-validator').onclick = () => openValidatorForm();
+
+  renderScanConflicts(v.querySelector('#conflicts-list'));
 
   const list = v.querySelector('#validators-list');
   try {
@@ -150,6 +160,39 @@ async function renderValidators() {
     });
   } catch (e) {
     list.innerHTML = `<div class="empty">Ошибка: ${e.message}</div>`;
+  }
+}
+
+// Список конфликтов двойного прохода (first-scan-wins).
+async function renderScanConflicts(box) {
+  const fmt = (iso) => new Date(iso).toLocaleString('ru-RU', {
+    day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit'
+  });
+  try {
+    const items = await API.listScanConflicts();
+    if (!items.length) {
+      box.innerHTML = `<div class="empty">Конфликтов нет — двойных проходов не зафиксировано.</div>`;
+      return;
+    }
+    box.innerHTML = items.map(c => `
+      <div class="event-row" style="${c.resolved ? 'opacity:.55' : ''}">
+        <div>
+          <div class="ev-title">${c.eventTitle} · ${c.seat}${c.holder ? ' · ' + c.holder : ''}</div>
+          <div class="ev-meta">
+            ✅ ${c.winnerValidator} — ${fmt(c.winnerScannedAt)} (проход засчитан) &nbsp;·&nbsp;
+            ⛔ ${c.loserValidator} — ${fmt(c.loserScannedAt)} (отклонён)
+          </div>
+        </div>
+        ${c.resolved
+          ? `<span class="ev-meta">Разобран</span>`
+          : `<button class="btn btn-outline btn-sm" data-resolve="${c.id}">Пометить разобранным</button>`}
+      </div>`).join('');
+    box.querySelectorAll('[data-resolve]').forEach(b => b.onclick = async () => {
+      try { await API.resolveScanConflict(b.dataset.resolve); renderScanConflicts(box); }
+      catch (e) { UI.toast(e.message, 'err'); }
+    });
+  } catch (e) {
+    box.innerHTML = `<div class="empty">Ошибка: ${e.message}</div>`;
   }
 }
 

@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<Ticket> Tickets => Set<Ticket>();
     public DbSet<Validator> Validators => Set<Validator>();
+    public DbSet<ScanConflict> ScanConflicts => Set<ScanConflict>();
 
     // ── Схемы залов ───────────────────────────────────────────────────────
     public DbSet<VenueLayout> VenueLayouts => Set<VenueLayout>();
@@ -99,6 +100,14 @@ public class AppDbContext : DbContext
             .HasForeignKey(t => t.ScannedByValidatorId)
             .IsRequired(false)
             .OnDelete(DeleteBehavior.SetNull);
+
+        b.Entity<ScanConflict>(e =>
+        {
+            e.HasOne(x => x.Ticket).WithMany().HasForeignKey(x => x.TicketId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.EventId);
+            e.HasIndex(x => x.Resolved);
+        });
 
         // enum -> string в БД (читаемо для дебага)
         b.Entity<Event>().Property(e => e.Category).HasConversion<string>();

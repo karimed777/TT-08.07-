@@ -101,5 +101,9 @@ const API = (() => {
     listValidators: () => req('GET', '/api/validators'),
     createValidator: (eventId, dto) => req('POST', `/api/organizer/events/${eventId}/validators`, dto),
     deleteValidator: (id) => req('DELETE', `/api/validators/${id}`),
+
+    // ── Конфликты двойного прохода (first-scan-wins) ──
+    listScanConflicts: () => req('GET', '/api/scan-conflicts'),
+    resolveScanConflict: (id) => req('POST', `/api/scan-conflicts/${id}/resolve`),
   };
 })();

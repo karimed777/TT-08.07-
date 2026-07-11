@@ -197,6 +197,33 @@ public class Validator
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
+/// <summary>
+/// Конфликт двойного прохода: один билет отсканирован двумя устройствами
+/// (обычно из-за офлайн-режима). Правило first-scan-wins: победитель — тот,
+/// чей скан произошёл раньше по времени устройства; второй скан фиксируется
+/// здесь для разбора в админке.
+/// </summary>
+public class ScanConflict
+{
+    public Guid Id { get; set; }
+
+    public Guid TicketId { get; set; }
+    public Ticket? Ticket { get; set; }
+
+    public Guid EventId { get; set; }
+
+    // Победитель (первый скан) и проигравший (второй скан).
+    public Guid WinnerValidatorId { get; set; }
+    public DateTimeOffset WinnerScannedAt { get; set; }
+    public Guid LoserValidatorId { get; set; }
+    public DateTimeOffset LoserScannedAt { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    // Разобран ли конфликт персоналом (отметка в админке).
+    public bool Resolved { get; set; }
+}
+
 public enum OrderStatus
 {
     Pending,

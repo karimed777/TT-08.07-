@@ -228,3 +228,27 @@ public record ValidatorStatsDto(int Total, int Scanned, int Remaining);
 public record CreateValidatorDto(string Email, string Password, string DisplayName);
 
 public record CreatedValidatorDto(Guid Id, string Email, string DisplayName, Guid EventId);
+
+// ─── Офлайн-режим валидатора ─────────────────────────────────────────────
+
+/// <summary>Билет в офлайн-манифесте: всё, что нужно для проверки без сети.</summary>
+public record ManifestTicketDto(string QrToken, string Status, string Seat, string? Holder);
+
+public record ValidatorManifestDto(Guid EventId, DateTimeOffset FetchedAt, IEnumerable<ManifestTicketDto> Tickets);
+
+/// <summary>Один офлайн-скан: QR + время скана по часам устройства.</summary>
+public record OfflineScanDto(string QrCode, DateTimeOffset ScannedAt);
+
+public record ValidatorSyncRequestDto(List<OfflineScanDto> Scans);
+
+/// <summary>Результат синка одного скана: ok / already_used / conflict / not_found.</summary>
+public record SyncScanResultDto(string QrCode, string Status);
+
+public record ValidatorSyncResultDto(IEnumerable<SyncScanResultDto> Results, ValidatorStatsDto Stats);
+
+/// <summary>Конфликт двойного прохода для разбора в админке.</summary>
+public record ScanConflictDto(
+    Guid Id, Guid EventId, string EventTitle, string Seat, string? Holder,
+    string WinnerValidator, DateTimeOffset WinnerScannedAt,
+    string LoserValidator, DateTimeOffset LoserScannedAt,
+    bool Resolved);

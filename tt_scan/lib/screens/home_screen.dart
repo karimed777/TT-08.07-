@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/offline_store.dart';
 import '../services/session.dart';
 import '../services/validator_api.dart';
 import '../services/validator_realtime.dart';
@@ -20,18 +23,57 @@ class _HomeScreenState extends State<HomeScreen> {
   ValidatorStats? _stats;
   ValidatorRealtime? _realtime;
   bool _loading = true;
+  Timer? _syncTimer;
 
   @override
   void initState() {
     super.initState();
     _loadStats();
     _connectRealtime();
+    _initOffline();
   }
 
   @override
   void dispose() {
+    _syncTimer?.cancel();
+    OfflineStore.instance.removeListener(_onStoreChanged);
     _realtime?.close();
     super.dispose();
+  }
+
+  void _onStoreChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _initOffline() async {
+    final store = OfflineStore.instance;
+    store.addListener(_onStoreChanged);
+    await store.load();
+    // Обновляем офлайн-кэш при каждом заходе (best-effort, сети может не быть).
+    try {
+      await store.refreshManifest(widget.api);
+    } catch (_) {}
+    // Каждые 15 сек пробуем вытолкнуть очередь офлайн-сканов.
+    _syncTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+      if (store.pendingCount == 0) return;
+      final synced = await store.syncPending(widget.api);
+      if (synced != null && synced > 0) _loadStats();
+    });
+  }
+
+  Future<void> _syncNow() async {
+    final synced = await OfflineStore.instance.syncPending(widget.api);
+    if (!mounted) return;
+    if (synced == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Нет сети — попробуем позже автоматически.')),
+      );
+    } else {
+      _loadStats();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Синхронизировано сканов: $synced')),
+      );
+    }
   }
 
   Future<void> _loadStats() async {
@@ -59,6 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _logout() async {
+    await OfflineStore.instance.clear();
     await ValidatorSession.instance.signOut();
     widget.api.authToken = null;
     if (!mounted) return;
@@ -136,6 +179,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                   ),
                 ),
+                const SizedBox(height: AppSpacing.md),
+                _OfflineCard(onSync: _syncNow),
                 const Spacer(),
                 SizedBox(
                   height: 64,
@@ -148,6 +193,65 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Карточка офлайн-режима: состояние кэша билетов + несинхронизированные сканы.
+class _OfflineCard extends StatelessWidget {
+  final VoidCallback onSync;
+  const _OfflineCard({required this.onSync});
+
+  @override
+  Widget build(BuildContext context) {
+    final store = OfflineStore.instance;
+    final at = store.fetchedAt;
+    final cacheLabel = store.hasManifest
+        ? 'Офлайн-кэш загружен${at != null ? ' · ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}' : ''}'
+        : 'Офлайн-кэш не загружен';
+    final pending = store.pendingCount;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+        child: Row(
+          children: [
+            Icon(
+              store.hasManifest ? Icons.offline_pin_rounded : Icons.cloud_off_rounded,
+              color: store.hasManifest ? AppColors.success : AppColors.inkSecondary,
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    cacheLabel,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 13,
+                      color: AppColors.inkSecondary,
+                    ),
+                  ),
+                  if (pending > 0)
+                    Text(
+                      'Не синхронизировано: $pending',
+                      style: const TextStyle(
+                        fontFamily: AppTheme.fontFamily,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.error,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (pending > 0)
+              TextButton(onPressed: onSync, child: const Text('Синк')),
+          ],
         ),
       ),
     );

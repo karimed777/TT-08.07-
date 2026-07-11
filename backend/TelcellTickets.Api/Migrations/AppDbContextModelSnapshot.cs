@@ -354,6 +354,47 @@ namespace TelcellTickets.Api.Migrations
                     b.ToTable("Orders");
                 });
 
+            modelBuilder.Entity("TelcellTickets.Api.Models.ScanConflict", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("EventId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("LoserScannedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("LoserValidatorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Resolved")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("WinnerScannedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("WinnerValidatorId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EventId");
+
+                    b.HasIndex("Resolved");
+
+                    b.HasIndex("TicketId");
+
+                    b.ToTable("ScanConflicts");
+                });
+
             modelBuilder.Entity("TelcellTickets.Api.Models.Seat", b =>
                 {
                     b.Property<Guid>("Id")
@@ -823,6 +864,17 @@ namespace TelcellTickets.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("TelcellTickets.Api.Models.ScanConflict", b =>
+                {
+                    b.HasOne("TelcellTickets.Api.Models.Ticket", "Ticket")
+                        .WithMany()
+                        .HasForeignKey("TicketId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Ticket");
                 });
 
             modelBuilder.Entity("TelcellTickets.Api.Models.Seat", b =>
