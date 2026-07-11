@@ -66,6 +66,9 @@ class OfflineStore extends ChangeNotifier {
   final List<PendingScan> _queue = [];
   // QR-коды, отсканированные локально (офлайн), но ещё не подтверждённые сервером.
   final Set<String> _locallyUsed = {};
+  // QR-коды, о сканировании которых сообщило другое устройство по локальной
+  // сети (LocalPeerSync) — не персистится, актуально только на время сессии.
+  final Map<String, DateTime> _peerScanned = {};
   DateTime? _fetchedAt;
 
   bool get hasManifest => _byQr.isNotEmpty;
@@ -78,6 +81,7 @@ class OfflineStore extends ChangeNotifier {
     _byQr.clear();
     _queue.clear();
     _locallyUsed.clear();
+    _peerScanned.clear();
 
     final rawManifest = p.getString(_kManifest);
     if (rawManifest != null) {
@@ -119,10 +123,15 @@ class OfflineStore extends ChangeNotifier {
 
   /// Офлайн-проверка QR по кэшу. Возвращает результат в том же формате,
   /// что и онлайн-скан, плюс кладёт валидный скан в очередь синхронизации.
+  /// Билет, о котором уже сообщило другое устройство по локальной сети
+  /// (см. [markPeerScanned]), считается использованным — так второй проход
+  /// того же QR отклоняется ещё до восстановления интернета.
   ValidatorScanResult scanOffline(String qrCode) {
     final t = _byQr[qrCode];
     if (t == null) return ValidatorScanResult(status: 'not_found');
-    if (t.status != 'valid' || _locallyUsed.contains(qrCode)) {
+    if (t.status != 'valid' ||
+        _locallyUsed.contains(qrCode) ||
+        _peerScanned.containsKey(qrCode)) {
       return ValidatorScanResult(status: 'already_used');
     }
 
@@ -131,6 +140,15 @@ class OfflineStore extends ChangeNotifier {
     _persist();
     notifyListeners();
     return ValidatorScanResult(status: 'ok', seat: t.seat, holder: t.holder);
+  }
+
+  /// Вызывается [LocalPeerSync] при получении broadcast-пакета от другого
+  /// устройства-валидатора того же мероприятия в локальной сети.
+  void markPeerScanned(String qrCode, DateTime scannedAt) {
+    final existing = _peerScanned[qrCode];
+    if (existing != null && existing.isBefore(scannedAt)) return;
+    _peerScanned[qrCode] = scannedAt;
+    notifyListeners();
   }
 
   /// Отправить очередь на сервер. Возвращает число синхронизированных сканов,
@@ -162,6 +180,7 @@ class OfflineStore extends ChangeNotifier {
     _byQr.clear();
     _queue.clear();
     _locallyUsed.clear();
+    _peerScanned.clear();
     _fetchedAt = null;
     final p = await SharedPreferences.getInstance();
     await p.remove(_kManifest);

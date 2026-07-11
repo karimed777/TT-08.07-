@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../services/local_peer_sync.dart';
 import '../services/offline_store.dart';
 import '../services/session.dart';
 import '../services/validator_api.dart';
@@ -22,6 +23,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   ValidatorStats? _stats;
   ValidatorRealtime? _realtime;
+  LocalPeerSync? _peerSync;
   bool _loading = true;
   Timer? _syncTimer;
 
@@ -38,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _syncTimer?.cancel();
     OfflineStore.instance.removeListener(_onStoreChanged);
     _realtime?.close();
+    _peerSync?.close();
     super.dispose();
   }
 
@@ -53,8 +56,22 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       await store.refreshManifest(widget.api);
     } catch (_) {}
-    // Каждые 15 сек пробуем вытолкнуть очередь офлайн-сканов.
-    _syncTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+
+    // Обмен сканами с другими контролёрами того же мероприятия по локальной
+    // Wi-Fi (без интернета) — резко сокращает окно двойного прохода между
+    // устройствами, пока онлайн-синк ещё не прошёл.
+    final session = ValidatorSession.instance;
+    if (session.eventId != null && session.validatorId != null) {
+      _peerSync = LocalPeerSync(
+        eventId: session.eventId!,
+        validatorId: session.validatorId!,
+        store: store,
+      );
+      await _peerSync!.start();
+    }
+
+    // Каждые 5 сек пробуем вытолкнуть очередь офлайн-сканов на сервер.
+    _syncTimer = Timer.periodic(const Duration(seconds: 5), (_) async {
       if (store.pendingCount == 0) return;
       final synced = await store.syncPending(widget.api);
       if (synced != null && synced > 0) _loadStats();
@@ -113,7 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openScan() async {
     await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => ScanScreen(api: widget.api)),
+      MaterialPageRoute(builder: (_) => ScanScreen(api: widget.api, peerSync: _peerSync)),
     );
     _loadStats();
   }

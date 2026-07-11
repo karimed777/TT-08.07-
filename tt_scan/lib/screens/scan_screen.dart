@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../services/local_peer_sync.dart';
 import '../services/offline_store.dart';
 import '../services/validator_api.dart';
 import '../theme/app_theme.dart';
 
 class ScanScreen extends StatefulWidget {
   final ValidatorApi api;
-  const ScanScreen({super.key, required this.api});
+  final LocalPeerSync? peerSync;
+  const ScanScreen({super.key, required this.api, this.peerSync});
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -47,7 +49,11 @@ class _ScanScreenState extends State<ScanScreen> {
     } on Exception catch (e) {
       if (e.toString().contains('Сессия истекла')) rethrow;
       if (OfflineStore.instance.hasManifest) {
+        final now = DateTime.now();
         result = OfflineStore.instance.scanOffline(code);
+        // Сразу оповещаем другие устройства по локальной сети — не ждём
+        // периодического ре-broadcast'а, чтобы окно гонки было минимальным.
+        if (result.status == 'ok') widget.peerSync?.announce(code, now);
         offline = true;
       } else {
         result = ValidatorScanResult(status: 'error');

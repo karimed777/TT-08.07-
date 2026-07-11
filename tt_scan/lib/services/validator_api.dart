@@ -5,12 +5,14 @@ import 'offline_store.dart';
 
 class ValidatorAuthResult {
   final String token;
+  final String validatorId;
   final String eventId;
   final String eventTitle;
   final String displayName;
 
   ValidatorAuthResult({
     required this.token,
+    required this.validatorId,
     required this.eventId,
     required this.eventTitle,
     required this.displayName,
@@ -76,6 +78,7 @@ class ValidatorApi {
     final v = j['validator'] as Map<String, dynamic>;
     return ValidatorAuthResult(
       token: j['token'] as String,
+      validatorId: v['id'] as String,
       eventId: v['eventId'] as String,
       eventTitle: v['eventTitle'] as String,
       displayName: v['displayName'] as String,

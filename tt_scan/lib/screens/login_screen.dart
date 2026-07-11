@@ -48,6 +48,7 @@ class _LoginScreenState extends State<LoginScreen> {
       widget.api.authToken = result.token;
       await ValidatorSession.instance.signIn(
         token: result.token,
+        validatorId: result.validatorId,
         eventId: result.eventId,
         eventTitle: result.eventTitle,
         displayName: result.displayName,
