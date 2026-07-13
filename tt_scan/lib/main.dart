@@ -7,8 +7,10 @@ import 'services/validator_api.dart';
 import 'theme/app_theme.dart';
 
 /// Тот же C# / .NET backend, что и у покупательского приложения.
+/// Для реального телефона в той же Wi-Fi — IP компьютера с backend
+/// (не localhost — на телефоне localhost означает сам телефон).
 /// Для Android-эмулятора используй http://10.0.2.2:5000.
-const String kApiBaseUrl = 'http://localhost:5000';
+const String kApiBaseUrl = 'http://192.168.0.130:5000';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

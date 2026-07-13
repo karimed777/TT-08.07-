@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TelcellTickets.Api")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+3dacf5f8021476507cb484e890140dec6a3803de")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+d68a527aa1967c279cd2bb02bf28630c5aa079c1")]
 [assembly: System.Reflection.AssemblyProductAttribute("TelcellTickets.Api")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TelcellTickets.Api")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

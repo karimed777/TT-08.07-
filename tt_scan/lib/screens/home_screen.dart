@@ -93,6 +93,23 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  // Билеты, купленные после того, как манифест был скачан, в кэше не
+  // появятся сами — нужно обновить вручную, пока есть сеть.
+  Future<void> _refreshManifest() async {
+    try {
+      await OfflineStore.instance.refreshManifest(widget.api);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Список билетов обновлён.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Нет сети — не удалось обновить список билетов.')),
+      );
+    }
+  }
+
   Future<void> _loadStats() async {
     try {
       final stats = await widget.api.fetchStats();
@@ -197,7 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                _OfflineCard(onSync: _syncNow),
+                _OfflineCard(onSync: _syncNow, onRefreshManifest: _refreshManifest),
                 const Spacer(),
                 SizedBox(
                   height: 64,
@@ -219,7 +236,8 @@ class _HomeScreenState extends State<HomeScreen> {
 /// Карточка офлайн-режима: состояние кэша билетов + несинхронизированные сканы.
 class _OfflineCard extends StatelessWidget {
   final VoidCallback onSync;
-  const _OfflineCard({required this.onSync});
+  final VoidCallback onRefreshManifest;
+  const _OfflineCard({required this.onSync, required this.onRefreshManifest});
 
   @override
   Widget build(BuildContext context) {
@@ -268,6 +286,11 @@ class _OfflineCard extends StatelessWidget {
             ),
             if (pending > 0)
               TextButton(onPressed: onSync, child: const Text('Синк')),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, size: 20),
+              tooltip: 'Обновить список билетов',
+              onPressed: onRefreshManifest,
+            ),
           ],
         ),
       ),
